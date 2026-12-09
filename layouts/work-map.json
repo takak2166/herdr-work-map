@@ -1,0 +1,339 @@
+{
+  "title": "Work map",
+  "id": "root",
+  "type": "column",
+  "titlebar": "none",
+  "traffic_lights": [
+    14,
+    15
+  ],
+  "background": "canvas",
+  "terminal_padding": [
+    12,
+    10
+  ],
+  "children": [
+    {
+      "id": "bar",
+      "type": "block",
+      "size": {
+        "px": 44
+      },
+      "window_drag": true,
+      "content": {
+        "mod": "issue-map",
+        "props": {
+          "role": "bar"
+        }
+      }
+    },
+    {
+      "id": "views",
+      "type": "stack",
+      "active": "map-view",
+      "children": [
+        {
+          "id": "map-view",
+          "type": "row",
+          "divider": {
+            "width": 1,
+            "color": "border"
+          },
+          "children": [
+            {
+              "id": "work",
+              "type": "stack",
+              "active": "map",
+              "min": 420,
+              "children": [
+                {
+                  "id": "map",
+                  "type": "block",
+                  "content": {
+                    "mod": "issue-map",
+                    "props": {
+                      "role": "map"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "drawer",
+              "type": "column",
+              "hidden": true,
+              "size": {
+                "px": 480
+              },
+              "min": 360,
+              "max": 1200,
+              "resizable": false,
+              "children": [
+                {
+                  "id": "drawer-head",
+                  "type": "block",
+                  "size": {
+                    "px": 34
+                  },
+                  "content": {
+                    "mod": "issue-map",
+                    "props": {
+                      "role": "drawer-head"
+                    }
+                  }
+                },
+                {
+                  "id": "drawer-body",
+                  "type": "stack",
+                  "active": "drawer-agent",
+                  "children": [
+                    {
+                      "id": "drawer-agent",
+                      "type": "block",
+                      "background": "background",
+                      "content": {
+                        "tab": "active",
+                        "pane": {
+                          "gap": 6,
+                          "lone": true,
+                          "header": {
+                            "content": {
+                              "mod": "pane"
+                            },
+                            "height": 28,
+                            "program_background": true
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "id": "drawer-session",
+                      "type": "block",
+                      "background": "background",
+                      "content": {
+                        "mod": "issue-map",
+                        "props": {
+                          "role": "session"
+                        }
+                      }
+                    },
+                    {
+                      "id": "drawer-issue",
+                      "type": "block",
+                      "background": "background",
+                      "content": {
+                        "mod": "issue-map",
+                        "props": {
+                          "role": "issue"
+                        }
+                      }
+                    },
+                    {
+                      "id": "drawer-changes",
+                      "type": "block",
+                      "background": "background",
+                      "content": {
+                        "mod": "changes",
+                        "props": {
+                          "bare": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agent-view",
+          "type": "row",
+          "children": [
+            {
+              "id": "agent-list",
+              "type": "block",
+              "size": {
+                "px": 260
+              },
+              "min": 160,
+              "max": 480,
+              "content": {
+                "mod": "issue-map",
+                "props": {
+                  "role": "list"
+                }
+              }
+            },
+            {
+              "id": "agent-full",
+              "type": "block",
+              "background": "background",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "gap": 6,
+                  "lone": true,
+                  "header": {
+                    "content": {
+                      "mod": "pane"
+                    },
+                    "height": 28,
+                    "program_background": true
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "options": {
+    "terminal_look": {
+      "kind": "choice",
+      "label": "ターミナルの見た目",
+      "description": "右側と全画面のターミナルを角丸のカードにするか、フラットにするか。",
+      "default": "card",
+      "choices": [
+        {
+          "value": "card",
+          "label": "角丸カード"
+        },
+        {
+          "value": "flat",
+          "label": "フラット"
+        }
+      ],
+      "set": {
+        "card": {
+          "drawer-agent": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "corners": {
+                  "radii": [
+                    11,
+                    11,
+                    11,
+                    11
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            },
+            "padding": 6
+          },
+          "agent-full": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "corners": {
+                  "radii": [
+                    11,
+                    11,
+                    11,
+                    11
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            },
+            "padding": 6
+          }
+        }
+      }
+    },
+    "veil": {
+      "kind": "choice",
+      "label": "操作していないペインの薄さ",
+      "description": "ターミナルを分割したとき、キーボードが入っていないほうを薄くする。",
+      "default": "light",
+      "choices": [
+        {
+          "value": "off",
+          "label": "なし"
+        },
+        {
+          "value": "light",
+          "label": "弱"
+        },
+        {
+          "value": "strong",
+          "label": "強"
+        }
+      ],
+      "set": {
+        "light": {
+          "drawer-agent": {
+            "content": {
+              "pane": {
+                "veil": 0.2
+              }
+            }
+          },
+          "agent-full": {
+            "content": {
+              "pane": {
+                "veil": 0.2
+              }
+            }
+          }
+        },
+        "strong": {
+          "drawer-agent": {
+            "content": {
+              "pane": {
+                "veil": 0.45
+              }
+            }
+          },
+          "agent-full": {
+            "content": {
+              "pane": {
+                "veil": 0.45
+              }
+            }
+          }
+        }
+      }
+    },
+    "pane_header": {
+      "kind": "choice",
+      "label": "ペインのヘッダー",
+      "description": "フォルダとブランチを出すヘッダーを、常に出すか、ポインタが乗ったときだけ出すか。",
+      "default": "always",
+      "choices": [
+        {
+          "value": "always",
+          "label": "常に"
+        },
+        {
+          "value": "hover",
+          "label": "ホバー時だけ"
+        }
+      ],
+      "set": {
+        "hover": {
+          "drawer-agent": {
+            "content": {
+              "pane": {
+                "header": {
+                  "reveal": "hover"
+                }
+              }
+            }
+          },
+          "agent-full": {
+            "content": {
+              "pane": {
+                "header": {
+                  "reveal": "hover"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

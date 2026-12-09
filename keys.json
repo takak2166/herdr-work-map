@@ -1,0 +1,10 @@
+{
+  "layout:work-map": {
+    "cmd-shift-f": "issue-map.search",
+    "cmd-shift-a": "issue-map.filter-working",
+    "cmd-shift-e": "issue-map.filter-done",
+    "cmd-shift-i": "issue-map.filter-blocked",
+    "cmd-shift-enter": "issue-map.fullscreen",
+    "cmd-r": "issue-map.refresh"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "place": "none",
+  "title": "Issue Map",
+  "palette": [
+    {
+      "title": "マップを開く",
+      "command": "issue-map.map",
+      "group": "Issue Map",
+      "words": "map issue チーム"
+    },
+    {
+      "title": "データの元（Linear・GitHub・Notion）を変える",
+      "command": "issue-map.setup",
+      "group": "Issue Map",
+      "words": "source linear github notion setup"
+    },
+    {
+      "title": "ガントを開く / 閉じる",
+      "command": "issue-map.gantt",
+      "group": "Issue Map",
+      "words": "gantt timeline"
+    },
+    {
+      "title": "進捗を開く / 閉じる",
+      "command": "issue-map.progress",
+      "group": "Issue Map",
+      "words": "progress"
+    },
+    {
+      "title": "PR レビューを開く / 閉じる",
+      "command": "issue-map.review",
+      "group": "Issue Map",
+      "words": "review pr"
+    },
+    {
+      "title": "Grok Bot を開く / 閉じる",
+      "command": "issue-map.bots",
+      "group": "Issue Map",
+      "words": "grok bot slack"
+    },
+    {
+      "title": "エージェントを全画面に / 戻す",
+      "command": "issue-map.fullscreen",
+      "group": "Issue Map",
+      "words": "agent fullscreen"
+    },
+    {
+      "title": "入力待ちのエージェントだけ出す / 戻す",
+      "command": "issue-map.filter-blocked",
+      "group": "Issue Map",
+      "words": "blocked waiting"
+    },
+    {
+      "title": "マップを検索",
+      "command": "issue-map.search",
+      "group": "Issue Map",
+      "words": "search find"
+    }
+  ]
+}

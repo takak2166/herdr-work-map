@@ -1,0 +1,10 @@
+{
+  "about": "A project's color on the map, when it should match its bot's icon rather than be picked automatically. Each entry: `project` is a regular expression (case-insensitive) on the Linear project's name, `color` is #rrggbb, `bot` is a note for people. The first entry that fits wins; projects with no entry keep their automatic color. The colors here are the ones the Grok Bot app gives each project bot (its own palette, picked from the bot id when no color was chosen).",
+  "colors": [
+    {
+      "project": "^サンプル Project",
+      "color": "#936439",
+      "bot": "サンプルの担当 Bot（Brown）"
+    }
+  ]
+}

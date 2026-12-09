@@ -1,0 +1,17 @@
+{
+  "name": "your-slack-name",
+  "personalProjects": [
+    "個人タスク"
+  ],
+  "botChannels": [
+    {
+      "id": "C0123456789",
+      "name": "my-bot-channel"
+    }
+  ],
+  "slackWorkspace": "your-workspace",
+  "customize": {
+    "tab": "Herdr カスタマイズ",
+    "session": "00000000-0000-0000-0000-000000000000"
+  }
+}
