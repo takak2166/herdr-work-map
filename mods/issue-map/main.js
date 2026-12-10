@@ -1000,6 +1000,8 @@ export default class IssueMap extends View {
       .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(text); notify({ title: `${text} をコピーしました`, level: "info", timeout: 2000 }); })
       .child(text);
 
+    // Read once a draw: asking the layout walks its whole tree, too slow for every chip.
+    const inReview = hasNode("review-view");
     const prChip = (url) => {
       const pr = this.prs[url];
       const [word, color] = !pr ? ["", t.dim]
@@ -1010,11 +1012,11 @@ export default class IssueMap extends View {
         : pr.reviewDecision === "CHANGES_REQUESTED" ? ["changes", t.ansi1]
         : ["review 待ち", t.ansi3];
       return h_flex().id(`pr-${url}`).h(20).px(6).gap(4).flex_none().items_center().rounded(4).bg(color + "26").text_size(11).text_color(color)
-        .cursor_pointer().hover((s) => s.opacity(0.8)).tooltip(hasNode("review-view") ? "レビュー画面でこの PR を開く" : "この PR をブラウザで開く")
+        .cursor_pointer().hover((s) => s.opacity(0.8)).tooltip(inReview ? "レビュー画面でこの PR を開く" : "この PR をブラウザで開く")
         // In the review view where the layout has it, else in the browser.
         .on_click((_e, cx) => {
           cx.stop_propagation();
-          if (!hasNode("review-view")) { exec("open", [url]); return; }
+          if (!inReview) { exec("open", [url]); return; }
           setShared("pr-review.open", { url, at: Date.now() });
           showView("review-view");
         })
