@@ -38,7 +38,7 @@ export const prNumber = (url) => PR_URL.exec(url)?.[1] ?? null;
 /** The Linear API key (see secret.js), or null when it isn't there. */
 export const linearKey = () => readSecret("linear");
 
-const CLOSED = ["completed", "canceled"];
+const CLOSED = ["completed", "canceled", "duplicate"];
 const related = (i) => ({ id: i.id, key: i.identifier, closed: CLOSED.includes(i.state?.type) });
 
 const slim = (n) => ({
@@ -58,17 +58,17 @@ const slim = (n) => ({
   due: n.dueDate ?? null,
   milestone: n.projectMilestone ? { id: n.projectMilestone.id, name: n.projectMilestone.name, date: n.projectMilestone.targetDate ?? null, order: n.projectMilestone.sortOrder ?? 0 } : null,
   // The issues that have to be finished before this one, and the ones waiting for this one; each
-  // with whether it is closed (completed or canceled), since many of them aren't yours and not on the map.
+  // with whether it is closed (completed, canceled or duplicate), since many of them aren't yours and not on the map.
   blockedBy: (n.inverseRelations?.nodes ?? []).filter((r) => r.type === "blocks").map((r) => related(r.issue)),
   blocking: (n.relations?.nodes ?? []).filter((r) => r.type === "blocks").map((r) => related(r.relatedIssue)),
   prs: (n.attachments?.nodes ?? []).map((a) => a.url).filter((u) => PR_URL.test(u)),
 });
 
-/** Your issues, and every issue of the projects whose ids are in `projects`: not canceled,
+/** Your issues, and every issue of the projects whose ids are in `projects`: not canceled or duplicate,
  *  completed ones for DONE_DAYS. Sub-issues come as plain issues. */
 export async function fetchIssues(key, projects = []) {
   const since = new Date(Date.now() - DONE_DAYS * 86400000).toISOString();
-  const base = { state: { type: { neq: "canceled" } }, or: [{ completedAt: { null: true } }, { completedAt: { gt: since } }] };
+  const base = { state: { type: { nin: ["canceled", "duplicate"] } }, or: [{ completedAt: { null: true } }, { completedAt: { gt: since } }] };
   const filters = [{ ...base, assignee: { isMe: { eq: true } } }, ...(projects.length ? [{ ...base, project: { id: { in: projects } } }] : [])];
   const found = new Map();
   for (const filter of filters) {
