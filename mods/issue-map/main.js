@@ -501,7 +501,7 @@ export default class IssueMap extends View {
     const byLatin = latin && bots.find((b) => b.name.split(" · ")[0].trim().toLowerCase() === latin);
     if (byLatin) return byLatin;
     const pid = /^(P-[A-Z]+-\d+) 担当$/.exec(name ?? "")?.[1];
-    const project = pid ? this.byProject?.get(pid)?.name : null;
+    const project = pid ? this.projectNamed(pid)?.name : null;
     const byProject = project && bots.find((b) => b.name.startsWith(project));
     if (byProject) return byProject;
     return (name && bots.find((b) => b.name.includes(name))) ?? null;
@@ -703,7 +703,7 @@ export default class IssueMap extends View {
   projectOfSession(s) {
     if (this.issueOfSession(s)) return null;
     for (const m of `${s.cwd} ${s.branch} ${s.bot ?? ""}`.toUpperCase().matchAll(PROJECT_KEY)) {
-      const p = this.byProject?.get(m[0]);
+      const p = this.projectNamed(m[0]);
       if (p) return p;
     }
     return null;
@@ -749,6 +749,17 @@ export default class IssueMap extends View {
       ...this.issues.map((n) => [n.key.toUpperCase(), n.id])]);
     // The projects on the map, by identifier: only those your issues are in.
     this.byProject = new Map(this.issues.filter((n) => n.project?.identifier).map((n) => [n.project.identifier.toUpperCase(), n.project]));
+  }
+
+  // The project on the map a folder or bot name means (`P-ABC-12`). A project moved to another team
+  // keeps its number but takes that team's key (P-ABC-12 becomes P-XYZ-12), and folders and bots
+  // named before still say the old one: the one project with that number is it.
+  projectNamed(key) {
+    const now = this.byProject?.get(key);
+    if (now) return now;
+    const number = key.split("-").pop();
+    const same = [...(this.byProject?.values() ?? [])].filter((p) => p.identifier.split("-").pop() === number);
+    return same.length === 1 ? same[0] : null;
   }
 
   refresh(cx) {
