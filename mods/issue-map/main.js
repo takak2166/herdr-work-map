@@ -738,9 +738,11 @@ export default class IssueMap extends View {
   }
 
   // A headless session belongs to the first known issue number in its folder or branch,
-  // else in its opening request (a session started outside an issue's worktree).
+  // else in its opening request (a session started outside an issue's worktree). Kept until the issues change
+  // (index): every draw asks it of every session, and reading their texts again took more than half of the draw.
   issueOfSession(s) {
-    return this.issueIn(`${s.cwd} ${s.branch} ${numbered(s.cwd)} ${numbered(s.branch)}`) ?? this.issueIn(s.first ?? "");
+    if (!this.sessionIssue.has(s)) this.sessionIssue.set(s, this.issueIn(`${s.cwd} ${s.branch} ${numbered(s.cwd)} ${numbered(s.branch)}`) ?? this.issueIn(s.first ?? ""));
+    return this.sessionIssue.get(s);
   }
 
   // A session no issue claims belongs to the project named in its folder, branch or bot
@@ -786,6 +788,7 @@ export default class IssueMap extends View {
   }
 
   index() {
+    this.sessionIssue = new WeakMap();
     this.byId = new Map(this.issues.map((n) => [n.id, n]));
     // An issue moved to another team is still found by the keys it had before (folders, branches and
     // tab names made then still carry them); a key it has now wins.
