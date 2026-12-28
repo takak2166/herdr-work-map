@@ -26,7 +26,7 @@ Writing comments from the drawer, and making an unassigned issue yours by pressi
 Ask Herdr's agent, naming a version (a git tag; see [CHANGELOG.md](CHANGELOG.md)):
 
 ```
-Add the layout from github.com/takak2166/herdr-work-map at tag v0.1.0
+Add the layout from github.com/takak2166/herdr-work-map at tag v0.2.0
 ```
 
 By hand: copy `layouts/work-map.json` and `mods/issue-map/` to the same places under `~/.config/herdr-app/`, merge `keys.json` into yours, then switch with `ctrl-shift-l` (or `layout.switch {name: "work-map"}`).
