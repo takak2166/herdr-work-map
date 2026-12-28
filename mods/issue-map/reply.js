@@ -38,7 +38,8 @@ export function initReply(v, cx) {
   const r = v.reply = { pick: null, turns: [], screen: null, loaded: null, reading: false, error: null,
     sending: false, note: null, sent: {}, drafts: {}, editorFor: null, scroll: ScrollHandle.new() };
   r.editor = EditorState.new({ language: "markdown", line_numbers: false, folding: false, soft_wrap: true, font_size: 12.5, value: "" });
-  r.editor.on("submit", (_e, cx) => sendReply(v, cx));
+  // The editor starts a line on Enter itself and also reports it as `submit`: only ⌘Enter sends.
+  r.editor.on("submit", (e, cx) => { if (e?.secondary) sendReply(v, cx); });
   cx.spawn(async (cx) => { v.me = await personalSettings(); cx.notify(); });
 }
 

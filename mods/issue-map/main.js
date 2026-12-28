@@ -1386,7 +1386,8 @@ export default class IssueMap extends View {
   initIssue(cx) {
     // The comment being written, kept per issue so a draft never goes to another one.
     this.composer = EditorState.new({ language: "markdown", line_numbers: false, folding: false, soft_wrap: true, font_size: 12.5, value: "" });
-    this.composer.on("submit", (_e, cx) => this.sendComment(cx));
+    // The editor starts a line on Enter itself and also reports it as `submit`: only ⌘Enter sends.
+    this.composer.on("submit", (e, cx) => { if (e?.secondary) this.sendComment(cx); });
     this.drafts = {};
     this.draftRef = null;
     this.replyTo = null;
