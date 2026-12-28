@@ -197,6 +197,16 @@ const viewNow = () => {
 // The terminal pane on the right of each view: moving to a view makes its pane as wide as the one
 // of the view left, so the terminal stays in place (the agents-only view has none).
 const TERM_PANE = { "map-view": "drawer", "bots-view": "bots-term", "review-view": "review-chat" };
+// Such a pane keeps the width it was dragged to. In a window with no room for that beside the rest of its
+// view (the page at its narrowest), its right end lies out of sight. The bar, as wide as the window
+// (`win`), shares how much of each does ("issue-map.cut", px at zoom 1), and what the pane holds keeps clear of it.
+const cutOff = (win) => {
+  const l = layout();
+  // A page takes what is left, down to its narrowest; a pane its own width, with the line beside it.
+  const wide = (n) => (n.size?.px ? 1 + Math.max(n.min ?? 0, Math.min(n.max ?? Infinity, n.size.px)) : n.min ?? 0);
+  return Object.fromEntries(Object.entries(TERM_PANE).map(([view, pane]) => [pane, Math.max(0, (find(l, view)?.children ?? [])
+    .filter((n) => n.id === pane || !n.hidden).reduce((sum, n) => sum + wide(n), 0) - win)]));
+};
 const showView = (child) => {
   const page = PAGES[child];
   // A view this layout doesn't have (a key or the palette asking for the gantt in the work-map).
@@ -304,8 +314,18 @@ export default class IssueMap extends View {
   }
 
   render(cx) {
-    const t = theme();
-    if (this.role === "bar") return this.bar(t);
+    const view = this.view(theme(), cx);
+    // What the drawer holds, its closing and sending buttons too, stays in the part of it on screen (cutOff).
+    const cut = ["drawer-head", "session", "issue"].includes(this.role) ? shared("issue-map.cut")?.[props()?.target ?? "drawer"] : 0;
+    return cut ? div().size_full().pr(cut).child(view) : view;
+  }
+
+  view(t, cx) {
+    if (this.role === "bar") {
+      const cut = this.width ? cutOff(this.width / (settings()?.zoom ?? 1)) : null;
+      if (cut && JSON.stringify(cut) !== JSON.stringify(shared("issue-map.cut"))) setShared("issue-map.cut", cut);
+      return this.bar(t).id("bar").on_size_change((size, cx) => { this.width = size.width; cx.notify(); });
+    }
     if (this.role === "drawer-head") return this.drawerHead(t);
     if (this.role === "list") return this.list(t);
     if (this.role === "session") return this.session(t, cx);
