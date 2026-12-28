@@ -14,7 +14,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, EditorState, Editor, TextView, ScrollHandle } from "gpui-base";
 import { agents, spaces, focused, layout, window, theme, settings, props, run, exec, notify, shared, setShared, setAgentOrder, openOverlay, nextCommand, checking, home, appHome, terminalRows } from "herdr";
-import { fetchPr, artifactLinks, prNumber, headlessSessions, transcript, botRules, grokBots, grokRecent, grokTalk, channelThreads, grokSlack, threadNote, slackPosters, summarizeBots, slackThreads, judgeWaiting, projectColors, personalSettings, usage, usageHistory, recordUsage } from "./data.js";
+import { fetchPrs, artifactLinks, prNumber, headlessSessions, transcript, botRules, grokBots, grokRecent, grokTalk, channelThreads, grokSlack, threadNote, slackPosters, summarizeBots, slackThreads, judgeWaiting, projectColors, personalSettings, usage, usageHistory, recordUsage } from "./data.js";
 import { buildChart, chart } from "./chart.js";
 import { initGantt, ganttView } from "./gantt.js";
 import { chatRows, groupTurns } from "./chat.js";
@@ -795,14 +795,11 @@ export default class IssueMap extends View {
     });
   }
 
-  // Merged and closed pull requests don't change any more: only open ones are asked again.
+  // Merged and closed pull requests don't change any more: only open ones are asked again. One that can't
+  // be read keeps what was known of it.
   async refreshPrs() {
     const urls = [...new Set(this.issues.flatMap((n) => n.prs))].filter((u) => !["MERGED", "CLOSED"].includes(this.prs[u]?.state)).slice(0, PR_LIMIT);
-    for (let i = 0; i < urls.length; i += 5) {
-      const batch = urls.slice(i, i + 5);
-      const got = await Promise.all(batch.map(fetchPr));
-      batch.forEach((u, j) => { this.prs[u] = got[j]; });
-    }
+    Object.assign(this.prs, await fetchPrs(urls));
     const live = new Set(this.issues.flatMap((n) => n.prs));
     for (const u of Object.keys(this.prs)) if (!live.has(u)) delete this.prs[u];
     save("prs", this.prs);

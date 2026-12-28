@@ -248,12 +248,20 @@ export async function fetchInitiativeProjects(key, id) {
   }));
 }
 
-/** One pull request's number, state and review decision, as `gh` reports it. */
-export async function fetchPr(url) {
-  const r = await exec("gh", ["pr", "view", url, "--json", "number,state,isDraft,reviewDecision"]);
-  if (r.code !== 0) throw new Error(`gh pr view: ${r.stderr.trim().split("\n")[0]}`);
-  return JSON.parse(r.stdout);
+// The `fields` of pull requests `urls`, in one request: url → what GitHub gave (one it won't give is left out).
+async function pullRequests(urls, fields) {
+  const asks = urls.flatMap((url, i) => { const m = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)/.exec(url);
+    return m ? [`p${i}: repository(owner: "${m[1]}", name: "${m[2]}") { pullRequest(number: ${m[3]}) { ${fields} } }`] : []; });
+  if (!asks.length) return {};
+  const r = await exec("gh", ["api", "graphql", "-f", `query={ ${asks.join(" ")} }`]);
+  // With one it won't give, gh fails but still prints the others.
+  const data = r.stdout.trim().startsWith("{") ? JSON.parse(r.stdout).data : null;
+  if (!data) throw new Error(`gh api graphql: ${r.stderr.trim().split("\n")[0]}`);
+  return Object.fromEntries(urls.flatMap((url, i) => { const pr = data[`p${i}`]?.pullRequest; return pr ? [[url, pr]] : []; }));
 }
+
+/** Each of pull requests `urls`' number, state and review decision (url → them; one GitHub won't give is left out). */
+export const fetchPrs = (urls) => pullRequests(urls, "number state isDraft reviewDecision");
 
 /** The artifact links on an agent's screen and recent scrollback. */
 export async function artifactLinks(address) {
