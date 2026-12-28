@@ -136,6 +136,8 @@ const stop = (_e, cx) => cx.stop_propagation();
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
 const load = (key, fallback) => JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
 const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+// Whether the end of a scrolled conversation is in view. Scrolled to its last row, the padding under it is still out.
+const atEnd = (s) => s.offset().y + s.viewport_size().height >= s.content_size().height - 20;
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -1738,8 +1740,12 @@ export default class IssueMap extends View {
       try {
         const turns = s.file ? await transcript(s.tool, s.file) : [];
         if (s.id !== this.loaded || turns.length !== this.turns.length || turns.at(-1)?.text !== this.turns.at(-1)?.text) {
+          // To its end when just opened, or when the end was in view.
+          const follow = s.id !== this.loaded || atEnd(this.scroll);
           this.turns = turns;
-          this.scroll.scroll_to_item(Math.max(0, groupTurns(turns).length - 1));
+          // The end mark after the last run (session()). Markdown settles its height after the first layout: once more after it.
+          const toEnd = () => this.scroll.scroll_to_item(groupTurns(this.turns).length);
+          if (follow) { toEnd(); cx.timer.after(200, (cx) => { toEnd(); cx.notify(); }); }
         }
         this.readError = null;
       } catch (e) {
@@ -1759,6 +1765,8 @@ export default class IssueMap extends View {
     return v_flex().size_full().min_h(0).bg(t.background)
       .child(v_flex().id("session-scroll").flex_1().min_h(0).px(8).py(10).gap(4).overflow_y_scrollbar().track_scroll(this.scroll)
         .children(rows)
+        // The end mark: a run can be taller than the view, so scrolling to the run itself may stop at its top.
+        .when(rows.length > 0, (el) => el.child(div().h(1).flex_none()))
         .when(!s, (el) => el.child(div().text_color(t.dim).text_size(12).child("カードを押すと、そのセッションのやり取りがここに出ます。")))
         .when(Boolean(s) && !ready, (el) => el.child(div().text_color(t.dim).text_size(12).child("読み込み中…")))
         .when(ready && this.turns.length === 0 && !this.readError, (el) => el.child(div().text_color(t.dim).text_size(12).child("このセッションにはまだやり取りがありません。")))
