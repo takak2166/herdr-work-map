@@ -10,6 +10,7 @@ import { readSecret, saveSecret } from "./secret.js";
 
 const plain = (rich) => (rich ?? []).map((r) => r.plain_text).join("");
 const bare = (id) => String(id ?? "").replace(/-/g, "");
+const R = { sm: 4, md: 8, lg: 12 };
 
 export function initSetup(v) {
   v.setup = { step: "source", busy: false, error: null, hasKey: false, owners: [], dbs: [], users: [], picks: {}, cols: null };
@@ -66,18 +67,18 @@ function finish(v, source) {
 export function setupView(v, t, cx) {
   const g = v.setup;
   const back = sourceNow() || g.step !== "source";
-  const button = (id, label, onClick, primary) => div().id(id).h(28).px(12).flex_none().flex().items_center().rounded(8).cursor_pointer()
+  const button = (id, label, onClick, primary) => div().id(id).h(28).px(12).flex_none().flex().items_center().rounded(R.sm).cursor_pointer()
     .bg(primary ? t.solid : t.surface).text_color(primary ? t.solid_foreground : t.foreground).border(1).border_color(primary ? t.solid : t.border)
     .hover((s) => s.opacity(0.85)).on_click((_e, cx) => { if (!g.busy) onClick(cx); })
     .child(div().text_size(12).child(label));
-  const choice = (id, label, note, onClick, on) => v_flex().id(id).px(12).py(10).gap(2).rounded(8).cursor_pointer()
+  const choice = (id, label, note, onClick, on) => v_flex().id(id).px(12).py(8).gap(2).rounded(8).cursor_pointer()
     .border(1).border_color(on ? t.accent : t.border).bg(on ? t.accent + "1a" : t.surface).hover((s) => s.bg(t.hover))
     .on_click((_e, cx) => { if (!g.busy) onClick(cx); })
     .child(div().text_size(13).font_medium().text_color(t.foreground).child(label))
     .when(Boolean(note), (el) => el.child(div().text_size(11).text_color(t.muted).child(note)));
   const text = (s) => div().text_size(12).text_color(t.muted).child(s);
   const keyField = (save) => h_flex().gap(8).items_center()
-    .child(h_flex().id("setup-key").flex_1().h(30).px(8).items_center().rounded(8).border(1).border_color(t.input).bg(t.background)
+    .child(h_flex().id("setup-key").flex_1().h(28).px(8).items_center().rounded(R.sm).border(1).border_color(t.input).bg(t.background)
       .child(Input.new(v.setupKey).flex_1().h_full().text_size(12).text_color(t.foreground)))
     .child(button("setup-save-key", "保存", save, true));
 

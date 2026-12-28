@@ -78,14 +78,26 @@ const PROVIDER_NAME = { codex: "Codex", claude: "Claude", cursor: "Cursor", grok
 
 // Shapes follow one design system: radii of 4 / 8 / 12 or full, spacing on a 4px grid,
 // text at 10 / 11 / 12 / 14 in regular, medium or bold, cards told apart by a border (no shadow),
-// states as a dot plus a word, line icons instead of glyphs, nothing that moves on its own except
-// an issue waiting for the person's decision, which pulses (asked for: it must be seen at a glance).
+// states as a dot plus a word, line icons instead of glyphs, nothing that moves on its own (a
+// moving element redraws the whole window all the time).
 // Colors are the theme's, so the map follows light and dark.
 const R = { sm: 4, md: 8, lg: 12, full: 9999 };
 const ROW = 36, STUB = 12, ELBOW = 16;
 // The two columns the person can widen or narrow by dragging the line after their heading.
 const COLS = { project: { start: 176, min: 136, max: 360 }, issue: { start: 380, min: 260, max: 720 } };
 const ico = (name, size, color) => svg(`mods/issue-map/icons/${name}.svg`).size(size).flex_none().text_color(color);
+// Mutually exclusive modes as one segmented control:
+// the frame, then one segment per mode (the caller adds its click, tooltip and label).
+const segments = (t, id) => h_flex().id(id).flex_none().p(1).gap(1).items_center().rounded(R.sm).border(1).border_color(t.border).bg(t.surface);
+const segment = (t, id, on) => div().id(id).flex_none().px(10).h(20).flex().items_center().gap(4).rounded(R.sm).text_size(12)
+  .bg(on ? t.selected : "#00000000").text_color(on ? t.foreground : t.muted).when(on, (el) => el.font_medium())
+  .when(!on, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)));
+// A ghost button: a bar's quiet action (the drawer heads, the map's header).
+const headButton = (t, id, label, tip, onClick) => div().id(id).px(8).h(24).flex_none().flex().items_center().rounded(R.sm).text_size(12).text_color(t.muted)
+  .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).when(Boolean(tip), (el) => el.tooltip(tip)).on_click(onClick).child(label);
+// A frame for an error that stops a view: the warning color, a border and its mark.
+const problemBox = (t, text) => h_flex().px(12).py(8).gap(8).flex_none().items_start().rounded(R.md).border(1).border_color(t.blocked + "66").bg(t.blocked + "1f")
+  .text_size(12).text_color(t.foreground).child(ico("triangle-alert", 14, t.blocked)).child(div().flex_1().min_w(0).child(text));
 const FILTERS = [
   { id: "all", label: "すべて" },
   { id: "agents", label: "エージェントあり" },
@@ -123,7 +135,6 @@ const PROJECT_COLORS = {
 const PICK_COLORS = [["Black", "#000000"], ["Brown", "#936439"], ["Red", "#FF263C"], ["Orange", "#FF6700"], ["Yellow", "#FF9800"], ["Lemon", "#FFD400"],
   ["Green", "#00C972"], ["Cyan", "#00BCA6"], ["Blue", "#1084FE"], ["Violet", "#9159FE"], ["Magenta", "#FF309B"], ["Gray", "#777777"]];
 const shownHue = (hex, dark) => (dark && hex?.toLowerCase() === "#000000" ? "#ffffff" : hex);
-
 // The map's two sheets. A project sits on "work" unless its name starts like one of
 // `personalProjects` in me.json or the person moved it with the move button on its card.
 const SHEETS = [{ id: "work", label: "チーム" }, { id: "personal", label: "個人目標" }];
@@ -344,7 +355,7 @@ export default class IssueMap extends View {
   // ---- the bar -------------------------------------------------------------
 
   initBar(cx) {
-    this.input = InputState.new({ placeholder: "タイトル・issue 番号・PR 番号" });
+    this.input = InputState.new({ placeholder: "タイトル・番号" });
     this.input.set_value(queryNow());
     this.input.on("change", () => narrowMap("issue-map.query", this.input.value()));
     if (hasNode("bots-view")) this.watchBots(cx);
@@ -380,10 +391,11 @@ export default class IssueMap extends View {
     const view = viewNow();
     // `lead`: an element before the label (an icon).
     const pill = (id, label, on, onClick, color, lead = null) =>
-      h_flex().id(id).h(26).px(8).gap(6).flex_none().items_center().rounded(8).text_size(12)
+      h_flex().id(id).h(26).px(8).gap(6).flex_none().items_center().rounded(R.sm).text_size(12)
         .bg(on ? t.selected : t.chrome).text_color(on ? (color ?? t.foreground) : t.muted)
         .cursor_pointer().hover((s) => s.bg(t.hover))
         .on_mouse_down("left", stop).on_click(onClick).when(Boolean(lead), (el) => el.child(lead)).child(label);
+    const sep = () => div().w(1).h(16).mx(6).flex_none().bg(t.input);
     const waiting = agents().filter((a) => a.status === "blocked").length;
     // A tab that wasn't there a moment ago (the + menu, cmd-t) shows itself in the drawer.
     const tabIds = spaces().flatMap((s) => s.tabs.map((x) => x.id));
@@ -418,7 +430,7 @@ export default class IssueMap extends View {
       : terminalOpen ? run("layout.hide", { id: "drawer" }) : (showWork(), showTerminal()));
     return h_flex().size_full().min_w(0).pr(12).pl(w?.platform === "macos" && !w.fullscreen ? 84 : 12).gap(4).items_center()
       .bg(t.chrome).border_b(1).border_color(t.border)
-      .child(h_flex().id("bar-spaces").flex_1().min_w(0).h_full().gap(4).items_center().overflow_x_scrollbar()
+      .child(h_flex().id("bar-spaces").flex_auto().min_w(0).h_full().gap(4).items_center().overflow_x_scrollbar()
         .children(SHEETS.map((x) => pill(`sheet-${x.id}`, x.label, view === "map-view" && sheetNow() === x.id, () => { setShared("issue-map.sheet", x.id); showView("map-view"); })))
         // The pull requests waiting for the person's review: its own view, drawn by the pr-review mod.
         // Each view's pill only where the layout has that view; the gantt and progress read Linear.
@@ -431,18 +443,29 @@ export default class IssueMap extends View {
         .when(hasNode("bots-view"), (el) => el.child(pill("bots", botsWait ? `${SESSION_NAME} ${botsWait}` : SESSION_NAME, view === "bots-view", () => showView("bots-view"), botsAlert ? t.blocked : null, image(GROK_BOT_ICON).size(14).flex_none().rounded(3))
           .when(botsAlert, (el) => el.text_color(t.blocked).bg(view === "bots-view" ? t.blocked + "33" : t.blocked + "1f"))
           .tooltip(botsAlert ? `${SESSION_NAME} の承認待ちが ${bots.pending} 件あります` : `${SESSION_NAME} の Bot: 承認待ちと未読`)))
-        .child(div().w(1).h(16).mx(6).flex_none().bg(t.input))
+        .child(sep())
         .child(pill("sp-all", "すべての space", !sp, () => setShared("issue-map.space", null)))
-        .children(spaces().map((s) => pill(`sp-${s.id}`, s.name, sp === s.id, () => setShared("issue-map.space", sp === s.id ? null : s.id), t[s.status]))))
-      .when(Boolean(custom), (el) => el.child(pill("customize", "カスタマイズ", false, openCustomize).tooltip("この画面をカスタマイズしている Claude Code のセッションを開く（閉じていれば再開）")))
+        // A space waiting for the person says so with an icon too, not only its color.
+        .children(spaces().map((s) => pill(`sp-${s.id}`, s.name, sp === s.id, () => setShared("issue-map.space", sp === s.id ? null : s.id), t[s.status], s.status === "blocked" ? ico("triangle-alert", 12, t.blocked) : null)
+          .when(Boolean(STATUS_WORD[s.status]), (el) => el.tooltip(STATUS_WORD[s.status])))))
+      // Three groups: this screen's own session | the terminals and agents | what the map shows.
+      .when(Boolean(custom), (el) => el.child(pill("customize", "カスタマイズ", false, openCustomize).tooltip("この画面をカスタマイズしている Claude Code のセッションを開く（閉じていれば再開）")).child(sep()))
       .child(pill("term", "ターミナル", terminalOpen, toggleTerminal).tooltip("右のターミナルを開く・閉じる"))
-      .child(pill("new", "+", false, () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })).tooltip("ターミナルやエージェント（Claude Code など）を新しいタブで起動"))
       .child(pill("view", view === "agent-view" ? "マップに戻る" : "ターミナルのみ", view === "agent-view", () => showView(view === "agent-view" ? "map-view" : "agent-view")))
-      .child(h_flex().id("search").w(230).h(26).px(8).flex_none().items_center().rounded(8).border(1).border_color(t.input).bg(t.background)
-        .on_mouse_down("left", stop)
+      .child(pill("new", ico("plus", 14, t.muted), false, () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })).tooltip("ターミナルやエージェント（Claude Code など）を新しいタブで起動"))
+      .child(sep())
+      // Where the bar is short of room this field gives way first, down to its narrowest, so the tabs keep theirs.
+      .child(h_flex().id("search").w(230).h(26).px(8).min_w(110).flex_shrink(99).items_center().rounded(R.sm).border(1).border_color(t.input).bg(t.background)
+        .on_mouse_down("left", stop).tooltip("マップを、タイトル・issue 番号・PR 番号で絞り込む")
         .child(Input.new(this.input).flex_1().h_full().text_size(12).text_color(t.foreground)))
-      .children(FILTERS.map((f) => pill(`f-${f.id}`, f.id === "blocked" && waiting ? `${f.label} ${waiting}` : f.label, filter === f.id, () => narrowMap("issue-map.filter", f.id), f.id === "blocked" ? t.blocked : null)))
-      .when(!FILTERS.some((f) => f.id === filter), (el) => el.child(pill("f-extra", STATUS_WORD[filter] ?? filter, true, () => setShared("issue-map.filter", "all"), t[filter])));
+      .child(segments(t, "filters").on_mouse_down("left", stop)
+        .children(FILTERS.map((f) => segment(t, `f-${f.id}`, filter === f.id)
+          .when(f.id === "blocked" && waiting > 0, (el) => el.text_color(t.blocked))
+          .on_click(() => narrowMap("issue-map.filter", f.id))
+          .child(f.id === "blocked" && waiting ? `${f.label} ${waiting}` : f.label)))
+        // A filter set by a key (a status not in FILTERS) shows as the chosen segment; clicking it goes back to all.
+        .when(!FILTERS.some((f) => f.id === filter), (el) => el.child(segment(t, "f-extra", true).text_color(t[filter] ?? t.foreground).cursor_pointer()
+          .on_click(() => setShared("issue-map.filter", "all")).child(STATUS_WORD[filter] ?? filter))));
   }
 
   // ---- the map: data -------------------------------------------------------
@@ -1115,7 +1138,7 @@ export default class IssueMap extends View {
         : pr.reviewDecision === "APPROVED" ? ["approved", t.ansi2]
         : pr.reviewDecision === "CHANGES_REQUESTED" ? ["changes", t.ansi1]
         : ["review 待ち", t.ansi3];
-      return h_flex().id(`pr-${url}`).h(20).px(6).gap(4).flex_none().items_center().rounded(4).bg(color + "26").text_size(11).text_color(color)
+      return h_flex().id(`pr-${url}`).h(20).px(6).gap(4).flex_none().items_center().rounded(R.sm).bg(color + "26").text_size(11).text_color(color)
         .cursor_pointer().hover((s) => s.opacity(0.8)).tooltip(inReview ? "レビュー画面でこの PR を開く" : "この PR をブラウザで開く")
         // In the review view where the layout has it, else in the browser.
         .on_click((_e, cx) => {
@@ -1145,7 +1168,8 @@ export default class IssueMap extends View {
     const box = (n, width) => {
       const waits = done(n) ? [] : (n.blockedBy ?? []).filter((b) => !b.closed);
       const holds = done(n) ? [] : (n.blocking ?? []).filter((b) => !b.closed);
-      // Waiting for the person's decision, as Claude read the issue's Slack thread: the row pulses.
+      // Waiting for the person's decision, as Claude read the issue's Slack thread: the row is tinted
+      // red. Still, not pulsing: a moving row redraws the whole window all the time (about 25% CPU).
       const asks = done(n) ? null : this.waiting.results[n.key.toUpperCase()]?.waiting ? this.waiting.results[n.key.toUpperCase()] : null;
       const chip = (id, label, color, tip, onClick) => div().id(`${id}-${n.id}`).h(20).px(6).flex_none().flex().items_center().gap(4).rounded(R.sm)
         .bg(color + "1f").text_size(11).text_color(color).cursor_pointer().hover((s) => s.bg(color + "40")).tooltip(tip)
@@ -1154,7 +1178,7 @@ export default class IssueMap extends View {
       .child(h_flex().id(`row-${n.id}`).w_full().h(ROW - 4).px(8).gap(8).items_center().rounded(R.md).border(1).border_color(n.key === shownIssue ? t.accent : asks ? t.blocked : t.border).bg(t.surface).overflow_hidden()
         // One that waits for the person stays bright even when blocked: it is theirs to answer now.
         .when(waits.length > 0 && !asks, (el) => el.opacity(0.55))
-        .when(Boolean(asks), (el) => el.relative().child(div().absolute().inset_0().bg(t.blocked + "33").loop("opacity", { from: 0, to: 1, period: 1600 })))
+        .when(Boolean(asks), (el) => el.relative().child(div().absolute().inset_0().bg(t.blocked + "33")))
         .cursor_pointer().hover((s) => s.bg(t.hover)).on_click(() => this.openIssue(n))
         .child(h_flex().h(20).px(6).gap(6).flex_none().items_center().rounded(R.sm).bg(n.state.color + "26")
           .child(div().size(8).flex_none().rounded(R.full).bg(n.state.color))
@@ -1179,7 +1203,7 @@ export default class IssueMap extends View {
         // Not yours (in a project you lead or added): whose, small, or that nobody has it, as an empty chip:
         // a press makes it yours, where the source can.
         .when(n.mine === false && Boolean(n.assignee), (el) => el.child(div().flex_none().max_w(96).truncate().text_size(11).text_color(t.dim).child(n.assignee)))
-        .when(n.mine === false && !n.assignee, (el) => el.child(h_flex().id(`nobody-${n.id}`).h(20).px(6).flex_none().items_center().rounded(4)
+        .when(n.mine === false && !n.assignee, (el) => el.child(h_flex().id(`nobody-${n.id}`).h(20).px(6).flex_none().items_center().rounded(R.sm)
           .border(1).border_dashed().border_color(t.muted).text_size(11).text_color(t.foreground)
           .when(Boolean(sourceApi().assign), (e) => e.cursor_pointer().hover((s) => s.bg(t.selected))
             .on_click((_e, cx) => { cx.stop_propagation(); this.assign(n, cx); }))
@@ -1193,12 +1217,12 @@ export default class IssueMap extends View {
           return el.child(div().id(`due-${n.id}`).flex_none().text_size(11).text_color(color).tooltip(`期日: ${n.due}（${word}）`)
             .child(h_flex().gap(4).items_center()
               .when(days < 0, (e) => e.child(ico("triangle-alert", 12, color)))
-              .child(`${Number(n.due.slice(5, 7))}/${Number(n.due.slice(8, 10))}`)));
+              .child(days >= 0 && days <= 2 ? word : `${Number(n.due.slice(5, 7))}/${Number(n.due.slice(8, 10))}`)));
         })
         // The pull requests give way first when the row is narrow: the title keeps its room.
         .when(n.prs.length > 0, (el) => el.child(h_flex().gap(4).min_w(0).items_center().overflow_hidden().children(n.prs.map(prChip))))
         // The issue's thread in Slack, when the bots have recorded one.
-        .when(Boolean(this.threadOf(n)), (el) => el.child(div().id(`slack-${n.id}`).w(20).h(20).flex_none().flex().items_center().justify_center().rounded(4)
+        .when(Boolean(this.threadOf(n)), (el) => el.child(div().id(`slack-${n.id}`).w(20).h(20).flex_none().flex().items_center().justify_center().rounded(R.sm)
           .text_size(11).cursor_pointer().hover((s) => s.bg(t.selected)).tooltip(`Slack でこの issue のスレッドを開く\n${this.threadOf(n)}`)
           .on_click((_e, cx) => { cx.stop_propagation(); exec("open", [this.threadOf(n)]); }).child(image("mods/issue-map/slack.svg").w(12).h(12)))));
     };
@@ -1215,12 +1239,12 @@ export default class IssueMap extends View {
         .when(Boolean(pic), (el) => el.child(pic))
         .child(div().max_w(170).truncate().text_color(t.foreground).child(clean(a.tab_name) || a.program?.name || a.address))
         .child(div().flex_none().text_size(11).text_color(color).child(stateFor(a.status, a.since)))
-        .children((this.artifacts[a.address] ?? []).map((url, i) => div().id(`art-${a.address}-${i}`).h(18).px(6).flex_none().flex().items_center().rounded(4)
+        .children((this.artifacts[a.address] ?? []).map((url, i) => div().id(`art-${a.address}-${i}`).h(20).px(6).flex_none().flex().items_center().rounded(R.sm)
           .bg(t.accent + "33").text_size(11).text_color(t.accent).cursor_pointer().hover((s) => s.opacity(0.8))
           .tooltip(url)
           .on_click((_e, cx) => { cx.stop_propagation(); exec("open", [url]); })
           .child(`Artifact ${i + 1}`)))
-        .child(div().id(`kill-${a.address}`).w(18).h(18).flex_none().flex().items_center().justify_center().rounded(4).text_size(11).text_color(t.dim)
+        .child(div().id(`kill-${a.address}`).w(20).h(20).flex_none().flex().items_center().justify_center().rounded(R.sm).text_size(11).text_color(t.dim)
           .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
           .tooltip("エージェントを終了")
           .on_click((_e, cx) => {
@@ -1235,19 +1259,19 @@ export default class IssueMap extends View {
     const runCard = (g, where, label) => {
       const color = g.live ? t.working : t.dim;
       const s = g.latest;
-      return h_flex().id(`run-${s.id}`).h(ROW - 8).px(8).gap(6).flex_none().items_center().rounded(8)
+      return h_flex().id(`run-${s.id}`).h(ROW - 8).px(8).gap(6).flex_none().items_center().rounded(R.md)
         .border(1).border_dashed().border_color(color + "88").bg(color + "1a").text_size(12)
         .cursor_pointer().hover((st) => st.bg(color + "33")).on_click(() => this.openSession(g, `${where} ・ ${g.bot}`))
         .tooltip(`${g.bot}（作業フォルダなどからの推定）\n${g.tools.map((x) => TOOL[x]?.name ?? x).join("・")}\n${s.cwd}\n\n${s.last ? s.last.slice(0, 300) : ""}`)
         .child(div().size(8).flex_none().rounded(R.full).when(g.live, (el) => el.bg(color)).when(!g.live, (el) => el.border(1.5).border_color(color)))
         .child(div().max_w(190).truncate().text_color(g.live ? t.foreground : t.muted).child(label ?? g.bot))
         .children(g.tools.filter((x) => TOOL[x]).map((x) => icon(TOOL[x], 12, t.muted)))
-        .when(g.count > 1, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(`×${g.count}`)))
+        .when(g.count > 1, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(`${g.count} 件`)))
         .child(div().flex_none().text_size(11).text_color(color).child(g.live ? "動作中" : `${ago(s.at)} 終了`))
-        .child(div().id(`cursor-${s.id}`).w(20).h(20).flex_none().flex().items_center().justify_center().rounded(4)
+        .child(div().id(`cursor-${s.id}`).h(20).px(6).gap(4).flex_none().flex().items_center().rounded(R.sm)
           .text_size(11).text_color(t.muted).cursor_pointer().hover((st) => st.bg(t.hover).text_color(t.foreground)).tooltip(`この作業フォルダを Cursor で開く\n${s.cwd}`)
           .on_click((_e, cx) => { cx.stop_propagation(); openInCursor(s.cwd); })
-          .child(ico("external-link", 12, t.muted)));
+          .child("Cursor").child(ico("external-link", 12, t.muted)));
     };
     const cardRow = (els) => div().flex().flex_row().flex_wrap().items_center().gap(6).min_h(ROW).children(els);
     const cards = (list) => cardRow(list.map(card));
@@ -1287,13 +1311,13 @@ export default class IssueMap extends View {
       // A click on the card shows the project in the drawer; its buttons only do their own thing.
       const opens = p.id !== NO_PROJECT;
       return div().w(PROJECT_W).flex_none().self_start().flex().items_center().min_h(ROW)
-        .child(v_flex().id(`project-${p.id}`).w_full().rounded(R.lg).border(1).overflow_hidden()
+        .child(v_flex().id(`project-${p.id}`).w_full().rounded(R.md).border(1).overflow_hidden()
           .border_color(p.identifier && p.identifier === shownProject ? t.accent : hue ? hue + "b3" : t.input).bg(hue ? hue + "1f" : t.raised)
           .when(opens, (el) => el.cursor_pointer().hover((s) => s.bg(hue ? hue + "33" : t.hover)).tooltip("右に Project の内容を出す").on_click(() => this.openProject(p)))
           .child(v_flex().px(12).pt(12).pb(12).gap(8)
-            .when(Boolean(p.identifier), (el) => el.child(copyId(`pid-${p.id}`, p.identifier).self_start().text_size(10).font_medium().text_color(t.muted)))
+            .when(Boolean(p.identifier), (el) => el.child(copyId(`pid-${p.id}`, p.identifier).self_start().text_size(11).font_medium().text_color(t.muted)))
             .child(div().text_size(12).font_bold().text_color(t.foreground).child(p.name))
-            .when(Boolean(p.extra), (el) => el.child(div().text_size(10).text_color(t.dim).child("追加した Project ・ 全員の Issue")))
+            .when(Boolean(p.extra), (el) => el.child(div().text_size(11).text_color(t.dim).child("追加した Project ・ 全員の Issue")))
             .child(h_flex().gap(8).items_center()
               .child(div().w(TRACK).h(4).flex_none().rounded(R.full).bg(t.input)
                 .child(div().h_full().w(progress > 0 ? Math.max(4, fill) : 0).rounded(R.full).bg(hue ?? t.accent)))
@@ -1341,7 +1365,9 @@ export default class IssueMap extends View {
         .child(v_flex().children(rows));
     }).filter(Boolean);
 
-    const heading = (label, width) => div().w(width).flex_none().truncate().child(label);
+    // A column's name, and at its right end the button about what the column holds.
+    const heading = (label, width, button = null) => h_flex().w(width).flex_none().gap(4).items_center().justify_between()
+      .child(div().min_w(0).truncate().child(label)).when(Boolean(button), (el) => el.child(button));
     // The line after a column's heading: drag it to resize that column, double-click for its usual width.
     const grip = (col, width) => div().id(`grip-${col}`).w(width).h_full().flex_none().flex().items_center().justify_center().cursor_col_resize()
       .tooltip("ドラッグで列の幅を変える（ダブルクリックで元の幅）")
@@ -1352,7 +1378,6 @@ export default class IssueMap extends View {
         cx.notify();
       })
       .child(div().w(this.drag?.col === col ? 2 : 1).h(16).rounded(R.full).bg(this.drag?.col === col ? t.accent : t.input));
-    const status = this.loading ? "更新中…" : this.fetchedAt ? `${clock(this.fetchedAt)} 更新` : "";
     return v_flex().id("map-root").size_full().min_h(0).bg(t.canvas).text_size(12)
       // A column being dragged follows the pointer anywhere over the map, until the button is let go.
       .on_mouse_move((e, cx) => {
@@ -1368,26 +1393,23 @@ export default class IssueMap extends View {
         cx.notify();
       })
       .child(h_flex().h(32).px(16).flex_none().items_center().text_size(11).font_medium().text_color(t.dim).border_b(1).border_color(t.border)
-        .child(heading("PROJECT", PROJECT_W))
+        .child(heading("PROJECT", PROJECT_W, headButton(t, "add-project", h_flex().gap(4).items_center().child(ico("plus", 12, this.picker.open ? t.foreground : t.muted)).child("Project"),
+          "好きな Project をマップに入れる（その Project の Issue を全部出す）", (_e, cx) => this.togglePicker(cx)).when(this.picker.open, (el) => el.bg(t.selected).text_color(t.foreground))))
         .child(grip("project", STUB + ELBOW))
-        .child(heading("ISSUE", ISSUE_W))
+        .child(heading("ISSUE", ISSUE_W, this.threads?.size > 0 ? headButton(t, "judge", this.judging ? "判断待ちを判定中…" : "判断待ちを判定",
+          `Slack のスレッドを Claude（Haiku）が読み、あなたの判断待ちの issue を見つける。平日 9:00〜18:00 に 30 分ごと。押すと今すぐ。新しい投稿のないスレッドは前回の判定のまま${this.waiting.at ? `（${clock(this.waiting.at)} 判定）` : ""}\n${this.judgeError ? `前回は失敗: ${this.judgeError}` : ""}`,
+          (_e, cx) => this.judge(cx)).when(Boolean(this.judgeError), (el) => el.text_color(t.blocked)) : null))
         .child(grip("issue", STUB))
         .child(div().flex_1().min_w(0).truncate().child("AGENT"))
-        .child(div().id("source").flex_none().mr(12).cursor_pointer().hover((s) => s.text_color(t.foreground))
-          .tooltip("マップが Project と Issue を読む先（Linear・GitHub・Notion）を変える").on_click((_e, cx) => this.openSetup(cx)).child(`データの元: ${sourceLabel()}`))
-        .child(div().id("add-project").flex_none().mr(12).cursor_pointer().text_color(this.picker.open ? t.foreground : t.dim).hover((s) => s.text_color(t.foreground))
-          .tooltip("好きな Project をマップに入れる（その Project の Issue を全部出す）").on_click((_e, cx) => this.togglePicker(cx)).child("＋ Project"))
-        .child(div().id("refresh").flex_none().cursor_pointer().hover((s) => s.text_color(t.foreground)).tooltip(`${sourceLabel()} と PR を取り直す`)
-          .on_click((_e, cx) => this.refresh(cx)).child(status ? `${status} ・ 再読み込み` : "再読み込み"))
-        .when(this.threads?.size > 0, (el) => el.child(div().id("judge").flex_none().ml(12).cursor_pointer().text_color(this.judgeError ? t.blocked : t.dim).hover((s) => s.text_color(t.foreground))
-          .tooltip(`Slack のスレッドを Claude（Haiku）が読み、あなたの判断待ちの issue を見つける。平日 9:00〜18:00 に 30 分ごと。押すと今すぐ。新しい投稿のないスレッドは前回の判定のまま\n${this.judgeError ? `前回は失敗: ${this.judgeError}` : ""}`)
-          .on_click((_e, cx) => this.judge(cx))
-          .child(this.judging ? "判断待ちを判定中…" : this.waiting.at ? `判断待ち ${clock(this.waiting.at)} 判定` : "判断待ちを判定"))))
+        // What is about the whole map. When it was read is in the button's tooltip: there is no room beside it.
+        .child(h_flex().flex_none().gap(4).items_center()
+          .child(headButton(t, "source", `データの元: ${sourceLabel()}`, "マップが Project と Issue を読む先（Linear・GitHub・Notion）を変える", (_e, cx) => this.openSetup(cx)))
+          .child(headButton(t, "refresh", this.loading ? "更新中…" : "再読み込み", `${sourceLabel()} と PR を取り直す${this.fetchedAt ? `（${clock(this.fetchedAt)} 更新）` : ""}`, (_e, cx) => this.refresh(cx)))))
       .when(this.picker.open, (el) => el.child(this.pickerPanel(t)))
       .when(Boolean(this.error), (el) => el.child(this.problem(t)))
       .child(v_flex().id("map-scroll").flex_1().min_h(0).px(16).py(16).overflow_y_scrollbar()
         .children(blocks)
-        .when(blocks.length === 0 && !this.error, (el) => el.child(div().py(30).text_color(t.dim).child(this.issues.length ? "この条件に合う issue はありません。" : this.loading ? `${sourceLabel()} から読み込み中…` : "あなたに割り当てられた issue はありません。")))
+        .when(blocks.length === 0 && !this.error, (el) => el.child(div().py(32).text_color(t.muted).child(this.issues.length ? "この条件に合う issue はありません。" : this.loading ? `${sourceLabel()} から読み込み中…` : "あなたに割り当てられた issue はありません。")))
         .when(loose.length > 0 && (filter === "all" || filter === "agents" || loose.some((a) => a.status === filter)) && !q, (el) => el
           .child(div().mt(6).mb(4).text_size(11).font_medium().text_color(t.dim).child("ISSUE に結び付いていないエージェント（タブ名に issue 番号を入れると結び付きます）"))
           .child(cards(filter === "all" || filter === "agents" ? loose : loose.filter((a) => a.status === filter))))
@@ -1397,9 +1419,8 @@ export default class IssueMap extends View {
             .child(div().w(PROJECT_W).h(ROW).flex_none().flex().items_center().text_size(12).font_bold().text_color(t.foreground).child(bot))
             .child(cardRow(groups.map((g) => { const folder = g.latest.cwd.split("/").slice(-2).join("/"); return runCard(g, folder, folder); }))))))
         .when(Boolean(this.sessionError), (el) => el.child(div().mt(8).text_size(11).text_color(t.blocked).child(`セッションを読めませんでした: ${this.sessionError}`)))
-        .when(this.hiddenProjects.length > 0, (el) => el.child(div().id("unhide").mt(12).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.text_color(t.foreground))
-          .on_click((_e, cx) => { this.hiddenProjects = []; save("hidden", []); cx.notify(); })
-          .child(`外したプロジェクト ${this.hiddenProjects.length} 件を戻す`))));
+        .when(this.hiddenProjects.length > 0, (el) => el.child(headButton(t, "unhide", `外したプロジェクト ${this.hiddenProjects.length} 件を戻す`, null,
+          (_e, cx) => { this.hiddenProjects = []; save("hidden", []); cx.notify(); }).mt(12).self_start())));
   }
 
   problem(t) {
@@ -1415,36 +1436,38 @@ export default class IssueMap extends View {
     const target = props()?.target ?? "drawer";
     if (target === "drawer" && find(layout(), "drawer-body")?.active === "drawer-session") return this.sessionHead(t);
     if (target === "drawer" && find(layout(), "drawer-body")?.active === "drawer-issue") return this.issueHead(t);
-    const button = (id, label, tip, onClick) => div().id(id).px(8).h(22).flex_none().flex().items_center().rounded(4).text_color(t.muted)
-      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(tip).on_click(onClick).child(label);
+    const button = (...a) => headButton(t, ...a);
     // Every tab, so a plain shell is as reachable as an agent; the shown one can be closed here.
     // Spaces follow one another, a thin line between them.
     const tabs = spaces().flatMap((sp, i) => sp.tabs.map((x, j) => ({ ...x, shown: sp.active && x.active, first: i > 0 && j === 0 })));
     const tab = (x) => {
       const color = t[x.status] ?? t.dim;
-      return h_flex().id(`dt-${x.id}`).h(24).pl(8).pr(x.shown ? 3 : 8).gap(6).flex_none().items_center().rounded(8)
+      return h_flex().id(`dt-${x.id}`).h(24).pl(8).pr(x.shown ? 4 : 8).gap(6).flex_none().items_center().rounded(R.sm)
         .bg(x.shown ? t.selected : t.surface).text_color(x.shown ? t.foreground : t.muted)
         .cursor_pointer().hover((s) => s.bg(t.hover)).on_click(() => run("tab.select", { id: x.id }))
+        .when(Boolean(STATUS_WORD[x.status]), (el) => el.tooltip(STATUS_WORD[x.status]))
         .child(div().size(8).flex_none().rounded(R.full).when(Boolean(x.status), (el) => el.bg(color)).when(!x.status, (el) => el.border(1.5).border_color(t.dim)))
         .child(div().max_w(150).truncate().child(x.named ? clean(x.name) : `ターミナル ${x.name}`))
-        .when(x.shown, (el) => el.child(div().id(`dtc-${x.id}`).w(18).h(18).flex_none().flex().items_center().justify_center().rounded(4).text_size(11).text_color(t.dim)
+        // The states that ask for the person say so in words, not only by the dot's color.
+        .when(x.status === "blocked" || x.status === "done", (el) => el.child(div().flex_none().text_size(11).text_color(color).child(STATUS_WORD[x.status])))
+        .when(x.shown, (el) => el.child(div().id(`dtc-${x.id}`).w(20).h(20).flex_none().flex().items_center().justify_center().rounded(R.sm).text_size(11).text_color(t.dim)
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("このタブを閉じる（中のプログラムも終了します）")
           .on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: x.id }); }).child(ico("x", 12, t.dim))));
     };
     // The shown agent waits on a numbered choice: answer it from here, one key each.
     const waiting = blockedShown();
     const choices = waiting ? choicesOf(waiting.address) : [];
-    const answer = (c) => div().id(`ans-${c.key}`).h(22).px(8).flex_none().max_w(150).flex().items_center().rounded(4)
+    const answer = (c) => div().id(`ans-${c.key}`).h(24).px(8).flex_none().max_w(150).flex().items_center().rounded(R.sm)
       .bg(t.blocked + "26").text_color(t.blocked).cursor_pointer().hover((s) => s.bg(t.blocked + "40"))
       .tooltip(`${c.key}. ${c.label}\n押すと「${c.key}」キーを送ります`)
       .on_click(() => run("terminal.send_key", { keys: String(c.key), terminal: waiting.address }))
       .child(div().truncate().child(`${c.key} ${c.label}`));
     const changes = target === "drawer" && find(layout(), "drawer-body")?.active === "drawer-changes";
-    return h_flex().size_full().pl(6).pr(8).gap(4).items_center().bg(t.surface).border_b(1).border_color(t.border).text_size(12)
+    return h_flex().size_full().px(12).gap(4).items_center().bg(t.surface).border_b(1).border_color(t.border).text_size(12)
       .child(h_flex().id("drawer-tabs").flex_1().min_w(0).h_full().gap(4).items_center().overflow_x_scrollbar()
         .children(tabs.flatMap((x) => (x.first ? [div().w(1).h(16).mx(4).flex_none().bg(t.input), tab(x)] : [tab(x)]))))
       .when(choices.length > 0 && !changes, (el) => el.child(h_flex().flex_none().gap(4).items_center()
-        .child(div().flex_none().text_size(11).text_color(t.dim).child("答える"))
+        .child(div().flex_none().text_size(11).text_color(t.muted).child("答える"))
         .children(choices.map(answer))))
       .when(target === "drawer", (el) => el.child(button("changes", changes ? "ターミナル" : "変更", changes ? "ターミナルに戻す" : "このタブのフォルダの git の変更を見る",
         () => run("layout.select", { stack: "drawer-body", child: changes ? "drawer-agent" : "drawer-changes" }))))
@@ -1457,11 +1480,10 @@ export default class IssueMap extends View {
     const pick = sessionPick();
     const s = sessionNow();
     const color = s?.live ? t.working : t.dim;
-    const button = (id, label, tip, onClick) => div().id(id).px(8).h(22).flex_none().flex().items_center().rounded(4).text_color(t.muted)
-      .cursor_pointer().hover((st) => st.bg(t.hover).text_color(t.foreground)).tooltip(tip).on_click(onClick).child(label);
+    const button = (...a) => headButton(t, ...a);
     const step = (by) => setShared("issue-map.session", { ...pick, index: Math.min(pick.sessions.length - 1, Math.max(0, pick.index + by)) });
     return h_flex().size_full().px(12).gap(6).items_center().bg(t.surface).border_b(1).border_color(t.border).text_size(12)
-      .child(div().size(8).flex_none().rounded(R.full).border(1.5).border_color(color))
+      .child(div().size(8).flex_none().rounded(R.full).when(Boolean(s?.live), (el) => el.bg(color)).when(!s?.live, (el) => el.border(1.5).border_color(color)))
       .child(div().truncate().font_bold().text_color(t.foreground).child(s ? pick.label : "セッションなし"))
       .when(Boolean(s), (el) => el.child(div().flex_none().text_color(t.muted).child(TOOL[s.tool]?.name ?? s.tool)))
       .when(Boolean(s), (el) => el.child(div().flex_none().text_color(color).child(s.live ? "動作中" : `${ago(s.at)} 終了`)))
@@ -1470,7 +1492,7 @@ export default class IssueMap extends View {
         .child(button("newer", ico("chevron-left", 14, t.muted), "新しいセッションへ", () => step(-1)))
         .child(div().flex_none().text_size(11).text_color(t.dim).child(`${pick.index + 1}/${pick.sessions.length}`))
         .child(button("older", ico("chevron-right", 14, t.muted), "古いセッションへ", () => step(1))))
-      .when(Boolean(s), (el) => el.child(button("cursor", "Cursor", `Cursor で開く\n${s.cwd}`, () => openInCursor(s.cwd))))
+      .when(Boolean(s), (el) => el.child(button("cursor", h_flex().gap(4).items_center().child("Cursor").child(ico("external-link", 12, t.muted)), `Cursor で開く\n${s.cwd}`, () => openInCursor(s.cwd))))
       .when(Boolean(s) && !s.live && s.tool === "claude", (el) => el.child(button("resume", "再開", "このセッションを claude -r で新しいタブに再開する", () =>
         openOverlay({ mod: "confirm", kind: "dialog", width: 460, height: 190, props: {
           title: "このセッションを Herdr で再開しますか？",
@@ -1485,8 +1507,7 @@ export default class IssueMap extends View {
   // The bar over an issue: which one, and a way to Linear and to read it again.
   issueHead(t) {
     const pick = shared("issue-map.issue");
-    const button = (id, label, tip, onClick) => div().id(id).px(8).h(22).flex_none().flex().items_center().rounded(4).text_color(t.muted)
-      .cursor_pointer().hover((st) => st.bg(t.hover).text_color(t.foreground)).tooltip(tip).on_click(onClick).child(label);
+    const button = (...a) => headButton(t, ...a);
     return h_flex().size_full().px(12).gap(6).items_center().bg(t.surface).border_b(1).border_color(t.border).text_size(12)
       .when(pick?.kind === "project", (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child("Project")))
       .child(div().flex_none().text_color(t.muted).child(pick?.key ?? ""))
@@ -1602,9 +1623,9 @@ export default class IssueMap extends View {
     if (pick?.jump && pick.jump !== this.jumped && this.detailRef === refOf(pick) && this.detail?.kind === "issue") { this.jumped = pick.jump; this.jumpToComments(cx); }
     const d = this.detail;
     const shell = v_flex().size_full().min_h(0).bg(t.background).text_size(12).text_color(t.foreground);
-    if (!pick) return shell.child(div().p(16).text_color(t.dim).child("マップの issue を押すと、ここに内容が出ます。"));
-    if (this.detailError) return shell.child(div().m(16).px(12).py(8).rounded(R.md).bg(t.blocked + "1f").child(this.detailError));
-    if (!d || this.detailRef !== refOf(pick)) return shell.child(div().p(16).text_color(t.dim).child("読み込み中…"));
+    if (!pick) return shell.child(div().p(16).text_color(t.muted).child("マップの issue を押すと、ここに内容が出ます。"));
+    if (this.detailError) return shell.child(problemBox(t, this.detailError).m(16));
+    if (!d || this.detailRef !== refOf(pick)) return shell.child(div().p(16).text_color(t.muted).child("読み込み中…"));
     if (d.kind === "project") return this.projectView(t, d, shell);
     const chip = (label, color) => h_flex().h(20).px(6).gap(6).flex_none().items_center().rounded(R.sm).bg((color ?? t.dim) + "26").text_size(11).text_color(t.foreground)
       .when(Boolean(color), (el) => el.child(div().size(8).flex_none().rounded(R.full).bg(color))).child(label);
@@ -1624,23 +1645,23 @@ export default class IssueMap extends View {
           .on_click((_e, cx) => { this.replyTo = c; this.composer.focus(); cx.notify(); }).child("返信"))))
       .child(TextView.markdown(`cmt-body-${c.id}`, c.body || "（本文なし）").selectable(true).on_link_click((url) => openLink(url)));
     const r = this.replyTo;
-    const composer = v_flex().flex_none().px(16).py(10).gap(6).border_t(1).border_color(t.border).bg(t.surface)
+    const composer = v_flex().flex_none().px(16).py(12).gap(6).border_t(1).border_color(t.border).bg(t.surface)
       .when(Boolean(r), (el) => el.child(h_flex().gap(6).items_center().text_size(11).text_color(t.muted)
         .child(div().flex_none().child(`返信先: ${r.user}`))
         .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(r.body.replace(/\s+/g, " ").slice(0, 80)))
-        .child(div().id("reply-cancel").flex_none().w(18).h(18).flex().items_center().justify_center().rounded(R.sm).cursor_pointer()
+        .child(div().id("reply-cancel").flex_none().w(20).h(20).flex().items_center().justify_center().rounded(R.sm).cursor_pointer()
           .hover((s) => s.bg(t.hover)).tooltip("返信をやめて、ふつうのコメントにする").on_click((_e, cx) => { this.replyTo = null; cx.notify(); }).child(ico("x", 12, t.dim)))))
       .child(div().h(88).rounded(R.md).border(1).border_color(t.input).bg(t.background).overflow_hidden().child(Editor.new(this.composer).size_full()))
       .child(h_flex().gap(8).items_center()
         .child(div().flex_1().min_w(0).text_size(11).text_color(this.sendError ? t.blocked : t.dim)
           .child(this.sendError ?? `Markdown で書けます。送ると ${sourceLabel()} に、あなたの名前で載ります。`))
-        .child(div().id("comment-send").flex_none().px(10).h(24).flex().items_center().rounded(R.sm).text_size(12)
-          .bg(this.sending ? t.input : t.accent).text_color(this.sending ? t.muted : "#ffffff")
+        .child(div().id("comment-send").flex_none().px(12).h(24).flex().items_center().rounded(R.sm).text_size(12)
+          .bg(this.sending ? t.input : t.solid).text_color(this.sending ? t.muted : t.solid_foreground)
           .when(!this.sending, (el) => el.cursor_pointer().hover((s) => s.opacity(0.85)))
           .on_click((_e, cx) => this.sendComment(cx))
-          .child(this.sending ? "送信中…" : r ? "返信（⌘Enter）" : "コメント（⌘Enter）")));
-    return shell.child(v_flex().id("issue-scroll").flex_1().min_h(0).px(16).py(14).gap(12).overflow_y_scrollbar().track_scroll(this.issueScroll)
-      .child(div().text_size(15).font_bold().text_color(t.foreground).child(d.title))
+          .child(this.sending ? "送信中…" : h_flex().gap(6).items_center().child(r ? "返信" : "コメント").child(div().text_size(11).opacity(0.7).child("⌘Enter")))));
+    return shell.child(v_flex().id("issue-scroll").flex_1().min_h(0).px(16).py(16).gap(12).overflow_y_scrollbar().track_scroll(this.issueScroll)
+      .child(div().text_size(14).font_bold().text_color(t.foreground).child(d.title))
       .child(h_flex().flex_wrap().gap(6).items_center()
         .child(chip(d.state?.name ?? "", d.state?.color ?? null))
         .when(Boolean(d.priority) && d.priority !== "No priority", (el) => el.child(chip(d.priority)))
@@ -1658,10 +1679,10 @@ export default class IssueMap extends View {
         meta("更新", ago(new Date(d.updatedAt).getTime())),
       ].filter(Boolean)))
       .child(div().h(1).flex_none().bg(t.border))
-      .child(d.description.trim() ? TextView.markdown(`issue-desc-${d.id}`, d.description).selectable(true).on_link_click((url) => openLink(url)) : div().text_color(t.dim).child("説明はありません。"))
+      .child(d.description.trim() ? TextView.markdown(`issue-desc-${d.id}`, d.description).selectable(true).on_link_click((url) => openLink(url)) : div().text_color(t.muted).child("説明はありません。"))
       .child(div().h(1).flex_none().bg(t.border))
       .child(div().text_size(12).font_bold().text_color(t.muted).child(`コメント ${d.comments.length}`))
-      .when(d.comments.length === 0, (el) => el.child(div().text_color(t.dim).child("コメントはありません。")))
+      .when(d.comments.length === 0, (el) => el.child(div().text_color(t.muted).child("コメントはありません。")))
       .children(top.flatMap((c) => [comment(c, false), ...replies(c).map((x) => comment(x, true))])))
       // Comments are written from here where the source takes them (Linear).
       .when(Boolean(sourceApi().comment), (el) => el.child(composer));
@@ -1683,18 +1704,18 @@ export default class IssueMap extends View {
         .child(div().text_color(t.dim).child(ago(new Date(u.at).getTime())))
       )
       .child(TextView.markdown(`upd-body-${u.id}`, u.body || "（本文なし）").selectable(true).on_link_click((url) => openLink(url)));
-    return shell.child(v_flex().id("project-scroll").flex_1().min_h(0).px(16).py(14).gap(12).overflow_y_scrollbar()
-      .child(div().text_size(15).font_bold().text_color(t.foreground).child(d.name))
+    return shell.child(v_flex().id("project-scroll").flex_1().min_h(0).px(16).py(16).gap(12).overflow_y_scrollbar()
+      .child(div().text_size(14).font_bold().text_color(t.foreground).child(d.name))
       .child(h_flex().flex_wrap().gap(6).items_center()
         .when(Boolean(d.status), (el) => el.child(chip(d.status.name, d.status.color)))
         .when(d.progress != null, (el) => el.child(chip(`${Math.round(d.progress * 100)}% 完了`)))
         .child(div().flex_1())
         // Every issue of the project on the map, whoever has them (or no longer).
         .child(extraNow().some((x) => x.id === d.id)
-          ? div().id("extra-remove").h(22).px(8).flex_none().flex().items_center().rounded(R.sm).text_size(11).text_color(t.muted).cursor_pointer()
+          ? div().id("extra-remove").h(24).px(8).flex_none().flex().items_center().rounded(R.sm).text_size(11).text_color(t.muted).cursor_pointer()
             .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("追加をやめる（あなたの Issue は残ります）").on_click(() => removeExtra(d.id)).child("マップから外す")
           : d.led && !(shared("issue-map.hiddenProjects") ?? []).includes(d.id) ? div().flex_none().text_size(11).text_color(t.dim).child("自分が Lead（表示中）")
-          : div().id("extra-add").h(22).px(8).flex_none().flex().items_center().rounded(R.sm).bg(t.accent).text_size(11).text_color("#ffffff").cursor_pointer()
+          : div().id("extra-add").h(24).px(8).flex_none().flex().items_center().rounded(R.sm).bg(t.solid).text_size(11).text_color(t.solid_foreground).cursor_pointer()
             .hover((s) => s.opacity(0.85)).tooltip("マップに入れて、この Project の Issue を全部出す").on_click(() => addExtra({ id: d.id, name: d.name, identifier: d.identifier })).child("マップに入れる")))
       .child(v_flex().gap(2).children([
         meta("リード", d.lead ?? "なし"),
@@ -1703,7 +1724,7 @@ export default class IssueMap extends View {
       ].filter(Boolean)))
       .when(Boolean(d.summary.trim()), (el) => el.child(div().text_color(t.muted).child(d.summary)))
       .child(div().h(1).flex_none().bg(t.border))
-      .child(d.content.trim() ? TextView.markdown(`project-content-${d.id}`, d.content).selectable(true).on_link_click((url) => openLink(url)) : div().text_color(t.dim).child("説明はありません。"))
+      .child(d.content.trim() ? TextView.markdown(`project-content-${d.id}`, d.content).selectable(true).on_link_click((url) => openLink(url)) : div().text_color(t.muted).child("説明はありません。"))
       .when(d.milestones.length > 0, (el) => el
         .child(div().h(1).flex_none().bg(t.border))
         .child(section(`マイルストーン ${d.milestones.length}`))
@@ -1715,7 +1736,7 @@ export default class IssueMap extends View {
       .when(d.updates != null, (el) => el
         .child(div().h(1).flex_none().bg(t.border))
         .child(section("最近の進捗報告"))
-        .when(d.updates.length === 0, (el) => el.child(div().text_color(t.dim).child("進捗報告はありません。")))
+        .when(d.updates.length === 0, (el) => el.child(div().text_color(t.muted).child("進捗報告はありません。")))
         .children(d.updates.map(update))));
   }
 
@@ -1767,13 +1788,13 @@ export default class IssueMap extends View {
     const ready = s && s.id === this.loaded;
     const rows = ready ? chatRows(t, this.turns, { id: `turn-${s.id}`, agent: TOOL[s.tool], person: s.bot ?? this.me?.name, mono: settingsFont() }) : [];
     return v_flex().size_full().min_h(0).bg(t.background)
-      .child(v_flex().id("session-scroll").flex_1().min_h(0).px(8).py(10).gap(4).overflow_y_scrollbar().track_scroll(this.scroll)
+      .child(v_flex().id("session-scroll").flex_1().min_h(0).px(8).py(12).gap(4).overflow_y_scrollbar().track_scroll(this.scroll)
         .children(rows)
         // The end mark: a run can be taller than the view, so scrolling to the run itself may stop at its top.
         .when(rows.length > 0, (el) => el.child(div().h(1).flex_none()))
-        .when(!s, (el) => el.child(div().text_color(t.dim).text_size(12).child("カードを押すと、そのセッションのやり取りがここに出ます。")))
-        .when(Boolean(s) && !ready, (el) => el.child(div().text_color(t.dim).text_size(12).child("読み込み中…")))
-        .when(ready && this.turns.length === 0 && !this.readError, (el) => el.child(div().text_color(t.dim).text_size(12).child("このセッションにはまだやり取りがありません。")))
+        .when(!s, (el) => el.child(div().text_color(t.muted).text_size(12).child("カードを押すと、そのセッションのやり取りがここに出ます。")))
+        .when(Boolean(s) && !ready, (el) => el.child(div().text_color(t.muted).text_size(12).child("読み込み中…")))
+        .when(ready && this.turns.length === 0 && !this.readError, (el) => el.child(div().text_color(t.muted).text_size(12).child("このセッションにはまだやり取りがありません。")))
         .when(Boolean(this.readError), (el) => el.child(div().text_color(t.blocked).text_size(12).child(this.readError))))
       .child(div().px(12).py(6).flex_none().border_t(1).border_color(t.border).text_size(11).text_color(t.dim).truncate()
         .child(s ? `読み取り専用 ・ ${s.cwd}` : "読み取り専用"));
@@ -2517,7 +2538,7 @@ export default class IssueMap extends View {
       .child(v_flex().id("list-scroll").flex_1().min_h(0).px(6).overflow_y_scrollbar()
         .children(all.map((x) => {
           const color = t[x.status] ?? t.dim;
-          return h_flex().id(`li-${x.id}`).h(32).px(8).gap(8).flex_none().items_center().rounded(8)
+          return h_flex().id(`li-${x.id}`).h(32).px(8).gap(8).flex_none().items_center().rounded(R.sm)
             .when(x.shown, (el) => el.bg(t.selected))
             .cursor_pointer().hover((s) => s.bg(t.hover))
             .on_click(() => run("tab.select", { id: x.id }))
@@ -2525,6 +2546,6 @@ export default class IssueMap extends View {
             .child(div().flex_1().min_w(0).truncate().text_color(x.status && x.status !== "idle" ? t.foreground : t.muted).child(x.named ? clean(x.name) : `ターミナル ${x.name}`))
             .when(Boolean(x.status), (el) => el.child(div().flex_none().text_size(11).text_color(color).child(stateFor(x.status, agents().find((a) => a.tab === x.id && a.status === x.status)?.since ?? x.changed_at))));
         }))
-        .when(all.length === 0, (el) => el.child(div().px(8).py(12).text_color(t.dim).child("タブはありません。上の + から起動できます。"))));
+        .when(all.length === 0, (el) => el.child(div().px(8).py(12).text_color(t.muted).child("タブはありません。上の + から起動できます。"))));
   }
 }
