@@ -14,7 +14,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, EditorState, Editor, TextView, ScrollHandle } from "gpui-base";
 import { agents, spaces, focused, layout, window, theme, settings, props, run, exec, notify, shared, setShared, setAgentOrder, openOverlay, nextCommand, checking, home, appHome, terminalRows } from "herdr";
-import { fetchPrs, artifactLinks, prNumber, headlessSessions, transcript, botRules, grokBots, grokRecent, grokTalk, channelThreads, grokSlack, threadNote, slackPosters, summarizeBots, slackThreads, judgeWaiting, projectColors, personalSettings, usage, usageHistory, recordUsage } from "./data.js";
+import { fetchPrs, artifactLinks, prNumber, headlessSessions, transcript, botRules, grokBots, grokRecent, grokTalk, channelThreads, grokSlack, threadNote, slackPosters, summarizeBots, slackThreads, judgeWaiting, projectColors, setProjectColor, personalSettings, usage, usageHistory, recordUsage } from "./data.js";
 import { buildChart, chart } from "./chart.js";
 import { initGantt, ganttView } from "./gantt.js";
 import { chatRows, groupTurns } from "./chat.js";
@@ -119,6 +119,11 @@ const PROJECT_COLORS = {
   dark: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"],
   light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"],
 };
+// The colors a project can be given on its card. Black shows white on a dark theme.
+const PICK_COLORS = [["Black", "#000000"], ["Brown", "#936439"], ["Red", "#FF263C"], ["Orange", "#FF6700"], ["Yellow", "#FF9800"], ["Lemon", "#FFD400"],
+  ["Green", "#00C972"], ["Cyan", "#00BCA6"], ["Blue", "#1084FE"], ["Violet", "#9159FE"], ["Magenta", "#FF309B"], ["Gray", "#777777"]];
+const shownHue = (hex, dark) => (dark && hex?.toLowerCase() === "#000000" ? "#ffffff" : hex);
+
 // The map's two sheets. A project sits on "work" unless its name starts like one of
 // `personalProjects` in me.json or the person moved it with the move button on its card.
 const SHEETS = [{ id: "work", label: "チーム" }, { id: "personal", label: "個人目標" }];
@@ -672,6 +677,16 @@ export default class IssueMap extends View {
     });
   }
 
+  // Fixes project `p`'s color (`hex` null: automatic again), then shows it.
+  pickColor(p, hex, cx) {
+    this.colorPick = null;
+    cx.spawn(async (cx) => {
+      try { await setProjectColor(p.name, hex); this.fixedColor = await projectColors(); }
+      catch (e) { notify({ title: "色を保存できませんでした", body: String(e?.message ?? e).slice(0, 200), level: "warning" }); }
+      cx.notify();
+    });
+  }
+
   // ---- the map: which issues wait for the person's decision ---------------
 
   judgeIfDue(cx) {
@@ -1010,17 +1025,21 @@ export default class IssueMap extends View {
     });
     const sheetOf = (id) => this.sheets[id] ?? ((this.me?.personalProjects ?? []).some((start) => projects.get(id).name.startsWith(start)) ? "personal" : "work");
     const sheet = sheetNow();
-    // Projects new to the map take the first color no project of their sheet has yet.
+    // Projects new to the map take the first color no project of their sheet has yet (gray while none is
+    // free), once me.json says which sheet they are on.
     let colored = false;
-    for (const id of ids) {
-      if (id === NO_PROJECT || this.colors[id] != null) continue;
+    for (const id of this.me ? ids : []) {
+      if (id === NO_PROJECT || this.colors[id] >= 0) continue;
       const taken = new Set(ids.filter((x) => sheetOf(x) === sheetOf(id)).map((x) => this.colors[x]));
-      this.colors[id] = PROJECT_COLORS.dark.findIndex((_c, k) => !taken.has(k));
+      const free = PROJECT_COLORS.dark.findIndex((_c, k) => !taken.has(k));
+      if (free < 0) continue;
+      this.colors[id] = free;
       colored = true;
     }
     if (colored) save("colors", this.colors);
-    const palette = PROJECT_COLORS[settings()?.dark ?? true ? "dark" : "light"];
-    const hueOf = (id) => this.fixedColor?.(projects.get(id)?.name) ?? palette[this.colors[id]] ?? null;
+    const dark = settings()?.dark ?? true;
+    const palette = PROJECT_COLORS[dark ? "dark" : "light"];
+    const hueOf = (id) => shownHue(this.fixedColor?.(projects.get(id)?.name), dark) ?? palette[this.colors[id]] ?? null;
     // Each project's color by its name, for the bots view: a project's bot without a photo wears it.
     const named = JSON.stringify(Object.fromEntries(ids.filter((id) => id !== NO_PROJECT && hueOf(id)).map((id) => [projects.get(id).name, hueOf(id)])));
     if (named !== this.sharedHues) { this.sharedHues = named; setShared("issue-map.projectHues", JSON.parse(named)); }
@@ -1215,7 +1234,9 @@ export default class IssueMap extends View {
       // The bar takes what the count beside it leaves.
       const TRACK = Math.max(32, PROJECT_W - 24 - 8 - 68);
       const fill = Math.round(TRACK * progress);
+      const fixed = this.fixedColor?.(p.name)?.toLowerCase() ?? null;
       const actions = [
+        ["color", null, "色を選ぶ", () => { this.colorPick = this.colorPick === p.id ? null : p.id; }],
         ["up", "chevron-up", "上へ", () => this.moveProject(visible, p.id, -1)],
         ["down", "chevron-down", "下へ", () => this.moveProject(visible, p.id, 1)],
         ["move", "arrow-left-right", sheet === "work" ? "「個人目標」へ移す" : "「チーム」へ移す", () => { this.sheets[p.id] = sheet === "work" ? "personal" : "work"; save("sheets", this.sheets); }],
@@ -1240,7 +1261,17 @@ export default class IssueMap extends View {
           .child(h_flex().h(32).px(4).gap(4).flex_none().items_center().justify_end().border_t(1).border_color(hue ? hue + "40" : t.border)
             .children(actions.map(([id, name, tip, act]) => div().id(`${id}-${p.id}`).w(24).h(24).flex_none().flex().items_center().justify_center().rounded(R.sm).cursor_pointer()
               .tooltip(tip).hover((s) => s.bg(t.hover))
-              .on_click((_e, cx) => { cx.stop_propagation(); act(); cx.notify(); }).child(ico(name, 14, t.muted))))));
+              .on_click((_e, cx) => { cx.stop_propagation(); act(); cx.notify(); })
+              .child(name ? ico(name, 14, t.muted) : div().size(12).flex_none().rounded(R.full).bg(hue ?? t.muted).border(1).border_color(t.input)))))
+          // The colors to pick from, under the buttons while the color button is on.
+          .when(this.colorPick === p.id, (el) => el.child(v_flex().id(`hues-${p.id}`).px(12).py(12).gap(8).border_t(1).border_color(hue ? hue + "40" : t.border).on_click(stop)
+            .child(div().flex().flex_wrap().gap(8).children(PICK_COLORS.map(([label, hex], k) => div().id(`hue-${p.id}-${k}`).size(24).flex_none().rounded(R.full)
+              .bg(shownHue(hex, dark)).cursor_pointer().tooltip(label).hover((s) => s.opacity(0.8))
+              .when(fixed === hex.toLowerCase(), (e) => e.border(2).border_color(t.foreground))
+              .on_click((_e, cx) => { cx.stop_propagation(); this.pickColor(p, hex, cx); }))))
+            .when(Boolean(fixed), (e) => e.child(div().id(`hue-auto-${p.id}`).self_start().text_size(11).text_color(t.muted).cursor_pointer()
+              .hover((s) => s.text_color(t.foreground).underline())
+              .on_click((_e, cx) => { cx.stop_propagation(); this.pickColor(p, null, cx); }).child("自動の色に戻す"))))));
     };
 
     const blocks = visible.map((id) => {

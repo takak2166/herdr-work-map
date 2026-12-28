@@ -624,12 +624,29 @@ export async function threadNote(channel, ts, me) {
   return { summary: o.summary, next: (Array.isArray(o.next) ? o.next : []).map(String).filter(Boolean), waiting: o.waiting === true };
 }
 
+// Where the colors fixed for projects are kept: in data/, since the map writes it and a write in
+// the mod's own folder reloads the mod. A file made by hand in that folder counts until then.
+const PROJECT_COLORS_FILE = "data/issue-map/project-colors.json";
+const projectColorsText = async () => (await readTextFile(`${appHome()}/${PROJECT_COLORS_FILE}`)) ?? readTextFile(`${appHome()}/mods/issue-map/project-colors.json`);
+
 /** project-colors.json, ready to use: `colorOf(projectName)` is the color the person fixed for
  *  that project (#rrggbb), or null when it has none and keeps its automatic one. */
 export async function projectColors() {
-  const text = await readTextFile(`${appHome()}/mods/issue-map/project-colors.json`);
+  const text = await projectColorsText();
   const rows = ((text ? JSON.parse(text) : {}).colors ?? [])
     .filter((r) => typeof r?.project === "string" && /^#[0-9a-f]{6}$/i.test(r?.color ?? ""))
     .map((r) => ({ project: new RegExp(r.project, "i"), color: r.color }));
   return (name) => rows.find((r) => r.project.test(name ?? ""))?.color ?? null;
+}
+
+/** Fixes project `name`'s color (`hex` null: its automatic color again). The entries that fit the
+ *  name now give way to one for this name alone, first, so it wins. */
+export async function setProjectColor(name, hex) {
+  const text = await projectColorsText();
+  const file = text ? JSON.parse(text) : {};
+  const rest = (file.colors ?? []).filter((r) => typeof r?.project !== "string" || !new RegExp(r.project, "i").test(name));
+  const exact = `^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`;
+  file.colors = hex ? [{ project: exact, color: hex }, ...rest] : rest;
+  await fs.mkdir(`${appHome()}/data/issue-map`, { recursive: true });
+  await fs.writeFile(`${appHome()}/${PROJECT_COLORS_FILE}`, JSON.stringify(file, null, 2));
 }
