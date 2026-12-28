@@ -1488,7 +1488,8 @@ export default class IssueMap extends View {
     const want = `${refOf(pick)}|${pick.at}`;
     this.detailFor = want;
     this.detailError = null;
-    if (this.detailRef !== refOf(pick)) { this.detail = null; this.switchDraft(refOf(pick)); }
+    if (this.detailRef !== refOf(pick)) this.detail = null;
+    this.switchDraft(refOf(pick));
     cx.spawn(async (cx) => {
       try {
         const project = pick.kind === "project";
@@ -1526,21 +1527,26 @@ export default class IssueMap extends View {
     // Linear threads one level deep: a reply to a reply answers its thread.
     const r = this.replyTo;
     const parent = r ? (r.parent && d.comments.some((c) => c.id === r.parent) ? r.parent : r.id) : null;
+    // Another issue may be shown, or more be written, by the time it is sent.
+    const ref = this.draftRef, written = this.composer.value(), here = () => this.draftRef === ref;
     this.sending = true;
     this.sendError = null;
     cx.notify();
     cx.spawn(async (cx) => {
       try {
         await sourceApi().comment(d.id, body, parent);
-        this.composer.set_value("");
-        delete this.drafts[this.draftRef];
-        this.replyTo = null;
-        this.toEnd = true;
-        const pick = shared("issue-map.issue");
-        if (pick) setShared("issue-map.issue", { ...pick, at: Date.now() });
+        delete this.drafts[ref];
+        if (here()) {
+          if (this.composer.value() === written) this.composer.set_value("");
+          this.replyTo = null;
+          this.toEnd = true;
+          const pick = shared("issue-map.issue");
+          if (pick) setShared("issue-map.issue", { ...pick, at: Date.now() });
+        }
       } catch (e) {
         // The draft stays, to send again.
-        this.sendError = String(e?.message ?? e);
+        if (here()) this.sendError = String(e?.message ?? e);
+        else notify({ title: `${d.key} へのコメントを送れませんでした`, body: String(e?.message ?? e).slice(0, 200), level: "error" });
       }
       this.sending = false;
       cx.notify();

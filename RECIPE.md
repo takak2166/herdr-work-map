@@ -15,6 +15,7 @@ A map of a team's work: projects on the left, their issues beside them, and the 
 - Pressing an issue row opens it in the drawer; its key opens it in the source's web page. Pressing an agent card shows its terminal in the drawer and gives it the keyboard. A pull request chip opens the pull request in the browser. Pressing 未アサイン makes the issue yours (Linear only); an issue someone took meanwhile stays theirs, and a notice says whose it is.
 - ＋ Project opens a search over the source's projects; adding one shows every issue of it. With Linear, the projects you lead are there without adding them, until you take one off with its card's remove button. The map reads the source again every few minutes and on 再読み込み (Cmd+R).
 - Changing the source drops the last source's issues at once; each source keeps its own added projects.
+- A comment's draft stays with its issue while others are read, and one that could not be sent stays to be sent again.
 - Keys: Cmd+Shift+F search, Cmd+Shift+A/E/I filters, Cmd+Shift+Enter full-size terminal, Cmd+R read again.
 
 ## Built from
