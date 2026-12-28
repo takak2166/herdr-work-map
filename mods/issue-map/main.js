@@ -1176,9 +1176,11 @@ export default class IssueMap extends View {
     // A project as a card: its name, how far it is (a bar and the count), then its actions in a footer.
     const projectBox = (p) => {
       const hue = hueOf(p.id);
+      // As the source has it, when it does: the issues here lack those finished longer ago.
+      const progress = p.progress ?? (p.total ? p.done / p.total : 0);
       // The bar takes what the count beside it leaves.
       const TRACK = Math.max(32, PROJECT_W - 24 - 8 - 68);
-      const fill = p.total ? Math.round((TRACK * p.done) / p.total) : 0;
+      const fill = Math.round(TRACK * progress);
       const actions = [
         ["up", "chevron-up", "上へ", () => this.moveProject(visible, p.id, -1)],
         ["down", "chevron-down", "下へ", () => this.moveProject(visible, p.id, 1)],
@@ -1199,8 +1201,8 @@ export default class IssueMap extends View {
             .when(Boolean(p.extra), (el) => el.child(div().text_size(10).text_color(t.dim).child("追加した Project ・ 全員の Issue")))
             .child(h_flex().gap(8).items_center()
               .child(div().w(TRACK).h(4).flex_none().rounded(R.full).bg(t.input)
-                .child(div().h_full().w(p.done > 0 ? Math.max(4, fill) : 0).rounded(R.full).bg(hue ?? t.accent)))
-              .child(div().flex_none().text_size(11).text_color(t.muted).child(`${p.done} / ${p.total} 完了`))))
+                .child(div().h_full().w(progress > 0 ? Math.max(4, fill) : 0).rounded(R.full).bg(hue ?? t.accent)))
+              .child(div().flex_none().text_size(11).text_color(t.muted).child(p.progress != null ? `${Math.round(progress * 100)}% 完了` : `${p.done} / ${p.total} 完了`))))
           .child(h_flex().h(32).px(4).gap(4).flex_none().items_center().justify_end().border_t(1).border_color(hue ? hue + "40" : t.border)
             .children(actions.map(([id, name, tip, act]) => div().id(`${id}-${p.id}`).w(24).h(24).flex_none().flex().items_center().justify_center().rounded(R.sm).cursor_pointer()
               .tooltip(tip).hover((s) => s.bg(t.hover))

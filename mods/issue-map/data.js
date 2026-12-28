@@ -20,7 +20,7 @@ query IssueMap($after: String, $filter: IssueFilter!) {
       id identifier previousIdentifiers title url sortOrder dueDate
       state { name type color }
       assignee { name displayName isMe }
-      project { id name color identifier }
+      project { id name color identifier progress }
       projectMilestone { id name targetDate sortOrder }
       inverseRelations(first: 10) { nodes { type issue { id identifier state { type } } } }
       relations(first: 10) { nodes { type relatedIssue { id identifier state { type } } } }
