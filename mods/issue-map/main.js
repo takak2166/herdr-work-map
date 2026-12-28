@@ -1130,7 +1130,7 @@ export default class IssueMap extends View {
     // Read once a draw: asking the layout walks its whole tree, too slow for every chip.
     const inReview = hasNode("review-view");
     const prChip = (url) => {
-      const pr = this.prs[url];
+      const pr = this.prs[url], at = pr?.moved ?? url;
       const [word, color] = !pr ? ["", t.dim]
         : pr.state === "MERGED" ? ["merged", t.ansi5]
         : pr.state === "CLOSED" ? ["closed", t.dim]
@@ -1143,8 +1143,8 @@ export default class IssueMap extends View {
         // In the review view where the layout has it, else in the browser.
         .on_click((_e, cx) => {
           cx.stop_propagation();
-          if (!inReview) { exec("open", [url]); return; }
-          setShared("pr-review.open", { url, at: Date.now() });
+          if (!inReview) { exec("open", [at]); return; }
+          setShared("pr-review.open", { url: at, at: Date.now() });
           showView("review-view");
         })
         .child(`#${prNumber(url)}`).when(word !== "", (el) => el.child(word));

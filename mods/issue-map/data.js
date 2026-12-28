@@ -30,10 +30,11 @@ query IssueMap($after: String, $filter: IssueFilter!) {
   }
 }`;
 
-const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/(\d+)/;
+/** A pull request's address, on github.com or a company's own GitHub (name.ghe.com): its host, repository and number. */
+export const PR_URL = /^https:\/\/(github\.com|[\w-]+\.ghe\.com)\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/;
 const ARTIFACT_URL = /https:\/\/claude\.ai\/(?:code\/)?artifact\/[A-Za-z0-9-]+/g;
 
-export const prNumber = (url) => PR_URL.exec(url)?.[1] ?? null;
+export const prNumber = (url) => PR_URL.exec(url)?.[3] ?? null;
 
 /** The Linear API key (see secret.js), or null when it isn't there. */
 export const linearKey = () => readSecret("linear");
@@ -264,20 +265,36 @@ export async function fetchInitiativeProjects(key, id) {
   }));
 }
 
-// The `fields` of pull requests `urls`, in one request: url → what GitHub gave (one it won't give is left out).
-async function pullRequests(urls, fields) {
-  const asks = urls.flatMap((url, i) => { const m = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)/.exec(url);
-    return m ? [`p${i}: repository(owner: "${m[1]}", name: "${m[2]}") { pullRequest(number: ${m[3]}) { ${fields} } }`] : []; });
-  if (!asks.length) return {};
-  const r = await exec("gh", ["api", "graphql", "-f", `query={ ${asks.join(" ")} }`]);
-  // With one it won't give, gh fails but still prints the others.
-  const data = r.stdout.trim().startsWith("{") ? JSON.parse(r.stdout).data : null;
-  if (!data) throw new Error(`gh api graphql: ${r.stderr.trim().split("\n")[0]}`);
-  return Object.fromEntries(urls.flatMap((url, i) => { const pr = data[`p${i}`]?.pullRequest; return pr ? [[url, pr]] : []; }));
+// The GitHubs `gh` is signed in to.
+const ghHosts = async () => (await exec("gh", ["auth", "status", "--json", "hosts", "--jq", ".hosts | keys[]"])).stdout.split("\n").filter(Boolean);
+
+// The state of pull requests `urls`, in one request to each GitHub: url → what it gave (one it won't give is left out).
+async function askPrs(urls) {
+  const prs = urls.flatMap((url) => { const m = PR_URL.exec(url); return m ? [{ url, host: m[1], repo: m[2].split("/"), number: m[3] }] : []; });
+  const got = await Promise.all([...new Set(prs.map((p) => p.host))].map(async (host) => {
+    const its = prs.filter((p) => p.host === host);
+    const r = await exec("gh", ["api", "graphql", "--hostname", host, "-f", `query={ ${its.map((p, i) => `p${i}: repository(owner: "${p.repo[0]}", name: "${p.repo[1]}") { pullRequest(number: ${p.number}) { number state isDraft reviewDecision headRefName createdAt repository { isArchived } } }`).join(" ")} }`]);
+    // With one it won't give, gh fails but still prints the others.
+    const data = r.stdout.trim().startsWith("{") ? JSON.parse(r.stdout).data : null;
+    if (!data) throw new Error(`gh api graphql（${host}）: ${r.stderr.trim().split("\n")[0]}`);
+    return its.flatMap((p, i) => { const pr = data[`p${i}`]?.pullRequest; return pr ? [[p.url, pr]] : []; });
+  }));
+  return Object.fromEntries(got.flat());
 }
 
-/** Each of pull requests `urls`' number, state and review decision (url → them; one GitHub won't give is left out). */
-export const fetchPrs = (urls) => pullRequests(urls, "number state isDraft reviewDecision");
+/** Each of pull requests `urls`' number, state and review decision (url → them; one GitHub won't give is left out). One
+ *  whose repository moved to another GitHub is still open in the archived copy left behind, for good: it is told as it
+ *  is in the new place, with that address in `moved`. The new place may have given its number to another one, so only
+ *  the same branch opened at the same moment counts. */
+export async function fetchPrs(urls) {
+  const got = await askPrs(urls), left = urls.filter((u) => got[u]?.state === "OPEN" && got[u].repository.isArchived);
+  for (const host of left.length ? await ghHosts() : []) {
+    const there = (u) => u.replace(/^https:\/\/[^/]+/, `https://${host}`), asks = left.filter((u) => there(u) !== u);
+    const found = await askPrs(asks.map(there));
+    for (const u of asks) { const pr = found[there(u)]; if (pr?.headRefName === got[u].headRefName && pr.createdAt === got[u].createdAt) got[u] = { ...pr, moved: there(u) }; }
+  }
+  return Object.fromEntries(Object.entries(got).map(([url, { number, state, isDraft, reviewDecision, moved }]) => [url, { number, state, isDraft, reviewDecision, moved }]));
+}
 
 /** The artifact links on an agent's screen and recent scrollback. */
 export async function artifactLinks(address) {

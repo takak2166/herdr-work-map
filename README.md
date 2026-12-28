@@ -49,7 +49,7 @@ By hand: copy `layouts/work-map.json` and `mods/issue-map/` to the same places u
 ## Requirements
 
 - macOS
-- `gh`, logged in (pull request states; the GitHub source)
+- `gh`, logged in (pull request states, on github.com and, with a login there too, on a company's own `<name>.ghe.com`; the GitHub source)
 
 ## License
 

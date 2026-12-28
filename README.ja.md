@@ -49,7 +49,7 @@ Add the layout from github.com/takak2166/herdr-work-map at tag v0.2.0
 ## 必要なもの
 
 - macOS
-- ログインした `gh`（PR の状態、GitHub のソース）
+- ログインした `gh`（PR の状態、GitHub のソース）。会社の GitHub（`<名前>.ghe.com`）の PR の状態も出すには、そちらにもログインしておきます
 
 ## ライセンス
 

@@ -7,7 +7,7 @@
 // alike; what a source doesn't have (milestones, project updates, comments to write) stays empty.
 
 import { exec, shared } from "herdr";
-import { linearKey, linearWriteKey, assignToMe, fetchIssues as linearIssues, searchProjects as linearProjects, fetchIssueDetail as linearIssue,
+import { PR_URL, linearKey, linearWriteKey, assignToMe, fetchIssues as linearIssues, searchProjects as linearProjects, fetchIssueDetail as linearIssue,
   fetchProjectDetail as linearProject, postComment as linearComment, linearTarget } from "./data.js";
 import { readSecret } from "./secret.js";
 
@@ -26,7 +26,6 @@ export const sourceLabel = (s = sourceNow()) => (!s ? "" : s.kind === "github" ?
 // Completed issues stay on the map this long (as Linear's do).
 const DONE_DAYS = 14;
 const since = () => new Date(Date.now() - DONE_DAYS * 86400000).toISOString();
-const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
 
 /** The source's reader: `issues(extra)`, `projects(text)`, `issue(id)`, `project(id, slug)`, `target(url)`,
  *  and `comment(issueId, body, parent)` and `assign(issueId)` (to the person; their name) where the map
