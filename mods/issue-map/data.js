@@ -266,7 +266,7 @@ export async function artifactLinks(address) {
  *  Codex (`codex exec`) and the Cursor agent CLI, which is how Grok Bot's bots start them:
  *  `{ tool, id, file, cwd, branch, at, live, first, last }`. */
 export async function headlessSessions(days) {
-  const r = await exec("sh", [`${appHome()}/mods/issue-map/sessions.sh`, String(days)]);
+  const r = await exec("sh", [`${appHome()}/mods/issue-map/sessions.sh`, String(days), `${appHome()}/data/issue-map/sessions-kept.tsv`], { timeout: 120000 });
   if (r.code !== 0) throw new Error(`sessions.sh: ${r.stderr.trim().split("\n")[0]}`);
   return JSON.parse(r.stdout || "[]");
 }

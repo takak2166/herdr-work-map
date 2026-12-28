@@ -35,7 +35,7 @@ By hand: copy `layouts/work-map.json` and `mods/issue-map/` to the same places u
 
 - Network: Linear's API or Notion's API, with your key; GitHub through `gh`
 - Programs: `gh` (issues, projects, pull request states), `hc` (agents' screens, for artifact links), `security` (the keychain, on macOS)
-- Files outside its folder: the headless agent sessions of the last days, to show them on their issue: `~/.claude/projects`, `~/.codex/sessions` and `~/.cursor`
+- Files outside its folder: the headless agent sessions of the last days, to show them on their issue: `~/.claude/projects`, `~/.codex/sessions` and `~/.cursor`. What it read of them (their first request and last answer, cut short) stays in `~/.config/herdr-app/data/issue-map/sessions-kept.tsv`, so only changed ones are read again
 
 ## Keys
 

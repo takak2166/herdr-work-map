@@ -545,6 +545,8 @@ export default class IssueMap extends View {
   }
 
   scanSessions(cx) {
+    if (this.scanning) return;
+    this.scanning = true;
     cx.spawn(async (cx) => {
       const before = JSON.stringify(this.sessions);
       try {
@@ -567,6 +569,7 @@ export default class IssueMap extends View {
       } catch (e) {
         this.sessionError = String(e?.message ?? e);
       }
+      this.scanning = false;
       if (JSON.stringify(this.sessions) !== before || this.sessionError) cx.notify();
       // The drawer's copy of the shown card follows: running or not, last output.
       const pick = sessionPick();

@@ -35,7 +35,7 @@ Add the layout from github.com/takak2166/herdr-work-map at tag v0.1.0
 
 - ネットワーク: Linear か Notion の API（自分のキーで）。GitHub は `gh` 経由
 - プログラム: `gh`（Issue・Project・PR の状態）、`hc`（エージェントの画面。Artifact のリンクを拾うため）、`security`（macOS のキーチェーン）
-- フォルダの外のファイル: 直近のヘッドレスのセッション（Issue に結び付けて出すため）。`~/.claude/projects`、`~/.codex/sessions`、`~/.cursor`
+- フォルダの外のファイル: 直近のヘッドレスのセッション（Issue に結び付けて出すため）。`~/.claude/projects`、`~/.codex/sessions`、`~/.cursor`。読んだ内容（最初の依頼と最後の返事の冒頭）は `~/.config/herdr-app/data/issue-map/sessions-kept.tsv` に残し、次からは変わったものだけを読みます
 
 ## キー
 

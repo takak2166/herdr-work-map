@@ -27,6 +27,7 @@ A map of a team's work: projects on the left, their issues beside them, and the 
 
 ## Watch out
 
+- Reading every session's record on each scan takes over 10 seconds once there are many; `sessions.sh` keeps what it read, by each record's time and size, and reads only the changed ones.
 - Finding `repo#12` in long text with one regular expression (`[\w.-]*#\d+`) takes time growing with the square of a long word; QuickJS then interrupts the render. Find each `#\d+` and read the repo back by hand.
 - GitHub Projects need the `read:project` scope; `gh auth refresh -s read:project` adds it.
 - Notion allows about three calls a second; the reader waits and tries again on 429. Notion's integration user is a bot, so the guide asks who you are.

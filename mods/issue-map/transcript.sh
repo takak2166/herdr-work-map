@@ -6,7 +6,7 @@ case "$2" in "$HOME"/.claude/projects/*.jsonl|"$HOME"/.codex/sessions/*.jsonl|"$
 [ -f "$2" ] || { echo '[]'; exit 0; }
 case "$1" in
   claude) turns='
-    select(.type == "user" or .type == "assistant") | select(.isSidechain != true and .isMeta != true)
+    select(.type == "user" or .type == "assistant") | select(.isSidechain != true and .isMeta != true and .isCompactSummary != true)
     | .type as $role | .timestamp as $at
     | (.message.content | if type == "string" then [{type: "text", text: .}] else . end)[]?
     | if .type == "text" then {role: $role, text: (.text | gsub("</?command-[a-z]+>"; " ")), at: $at}
