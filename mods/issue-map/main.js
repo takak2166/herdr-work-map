@@ -131,7 +131,8 @@ const sheetNow = () => shared("issue-map.sheet") ?? "work";
 
 const filterNow = () => shared("issue-map.filter") ?? "all";
 const queryNow = () => String(shared("issue-map.query") ?? "");
-const spaceNow = () => shared("issue-map.space") ?? null;
+// The space chosen in the bar; none once it is closed.
+const spaceNow = () => { const id = shared("issue-map.space"); return spaces().some((s) => s.id === id) ? id : null; };
 const stop = (_e, cx) => cx.stop_propagation();
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
 const load = (key, fallback) => JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
@@ -387,11 +388,13 @@ export default class IssueMap extends View {
     // A tab that wasn't there a moment ago (the + menu, cmd-t) shows itself in the drawer.
     const tabIds = spaces().flatMap((s) => s.tabs.map((x) => x.id));
     if (this.knownTabs && tabIds.some((id) => !this.knownTabs.has(id))) {
-      // The review view opens its own right pane for the sessions it starts; the bots view has its own.
+      // The review view opens its own right pane for the sessions it starts, and the terminals' own view shows
+      // the tab itself; the bots view has its own pane.
       if (viewNow() === "bots-view") run("layout.show", { id: "bots-term" });
-      else if (viewNow() !== "review-view") { showWork(); showTerminal(); }
+      else if (viewNow() !== "review-view" && viewNow() !== "agent-view") { showWork(); showTerminal(); }
     }
-    this.knownTabs = new Set(tabIds);
+    // Spaces not read yet at the start aren't new ones later.
+    if (tabIds.length) this.knownTabs = new Set(tabIds);
     const reviews = shared("pr-review.count") ?? 0;
     const replies = replyQueue().length;
     const bots = shared("issue-map.bots") ?? { pending: 0, unread: 0 };
@@ -900,7 +903,8 @@ export default class IssueMap extends View {
         if (all.length !== had.length) { this.artifacts[a.address] = all; dirty = true; }
       }
       const addresses = new Set(live.map((a) => a.address));
-      for (const k of Object.keys(this.artifacts)) if (!addresses.has(k)) { delete this.artifacts[k]; dirty = true; }
+      // No agent at all may be the start, before they are known.
+      if (live.length) for (const k of Object.keys(this.artifacts)) if (!addresses.has(k)) { delete this.artifacts[k]; dirty = true; }
       if (!dirty) return;
       save("artifacts", this.artifacts);
       cx.notify();
