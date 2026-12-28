@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.3.0
+
+### New
+
+- Pull requests on a company's own GitHub (`<name>.ghe.com`) show their number and state as github.com's do.
+  Sign `gh` in to that GitHub too. In a window that also has the herdr-pr-review layout's screen, opening
+  them there takes its v0.16.0 or later.
+
+### Fixed
+
+- A pull request whose repository moved to another GitHub no longer stays open for good: it shows, and opens,
+  as it is in the new place.
+
 ## v0.2.0
 
 ### New

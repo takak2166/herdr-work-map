@@ -26,7 +26,7 @@ Notion の Task の DB には、Project の DB への relation の列と、**uni
 Herdr のエージェントに、バージョン（git のタグ。[CHANGELOG.md](CHANGELOG.md) を参照）を添えて頼みます。
 
 ```
-Add the layout from github.com/takak2166/herdr-work-map at tag v0.2.0
+Add the layout from github.com/takak2166/herdr-work-map at tag v0.3.0
 ```
 
 手で入れる場合は、`layouts/work-map.json` と `mods/issue-map/` を `~/.config/herdr-app/` の同じ場所にコピーし、`keys.json` を自分のものに混ぜてから、`ctrl-shift-l`（または `layout.switch {name: "work-map"}`）で切り替えます。
