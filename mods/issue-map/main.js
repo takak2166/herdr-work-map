@@ -898,12 +898,16 @@ export default class IssueMap extends View {
     cx.timer.after(200, () => run("pane.focus", { terminal: a.address }));
   }
 
-  moveProject(ids, id, by) {
+  // Moves card `id` one place among the shown `ids`; the cards of `all` not shown (the other
+  // sheet's, hidden ones) keep their places.
+  moveProject(all, ids, id, by) {
     const at = ids.indexOf(id), to = at + by;
     if (to < 0 || to >= ids.length) return;
-    [ids[at], ids[to]] = [ids[to], ids[at]];
-    this.order = ids;
-    save("order", ids);
+    const moved = [...ids];
+    [moved[at], moved[to]] = [moved[to], moved[at]];
+    let k = 0;
+    this.order = all.map((x) => (ids.includes(x) ? moved[k++] : x));
+    save("order", this.order);
   }
 
   // ---- the map: drawing ----------------------------------------------------
@@ -1047,6 +1051,8 @@ export default class IssueMap extends View {
     const hidden = JSON.stringify(this.hiddenProjects);
     if (hidden !== this.sharedHidden) { this.sharedHidden = hidden; setShared("issue-map.hiddenProjects", JSON.parse(hidden)); }
     const visible = ids.filter((id) => !this.hiddenProjects.includes(id) && sheetOf(id) === sheet);
+    // Those of them with a card (filled as they are drawn): what 上へ and 下へ move among.
+    const drawn = [];
 
     setAgentOrder(list.map((a) => a.address));
     // The connectors of the project being drawn take its color (set as each block is built).
@@ -1237,8 +1243,8 @@ export default class IssueMap extends View {
       const fixed = this.fixedColor?.(p.name)?.toLowerCase() ?? null;
       const actions = [
         ["color", null, "色を選ぶ", () => { this.colorPick = this.colorPick === p.id ? null : p.id; }],
-        ["up", "chevron-up", "上へ", () => this.moveProject(visible, p.id, -1)],
-        ["down", "chevron-down", "下へ", () => this.moveProject(visible, p.id, 1)],
+        ["up", "chevron-up", "上へ", () => this.moveProject(ids, drawn, p.id, -1)],
+        ["down", "chevron-down", "下へ", () => this.moveProject(ids, drawn, p.id, 1)],
         ["move", "arrow-left-right", sheet === "work" ? "「個人目標」へ移す" : "「チーム」へ移す", () => { this.sheets[p.id] = sheet === "work" ? "personal" : "work"; save("sheets", this.sheets); }],
         // An added project is taken out of the added ones: its issues that aren't yours go with it.
         p.extra ? ["hide", "x", "マップから外す（追加をやめる）", () => removeExtra(p.id)]
@@ -1278,9 +1284,10 @@ export default class IssueMap extends View {
       const p = projects.get(id);
       const tops = inOrder(p.tops).filter(wanted);
       const whole = wholeOf(id);
+      // An added project with nothing to show yet still stands there, so adding it visibly worked.
+      if (!tops.length && !whole.length && (!p.extra || q || filter !== "all")) return null;
+      drawn.push(id);
       if (!tops.length && !whole.length) {
-        // An added project with nothing to show yet still stands there, so adding it visibly worked.
-        if (!p.extra || q || filter !== "all") return null;
         line = hueOf(id) ? hueOf(id) + "99" : t.input;
         return div().flex().flex_row().mb(24).child(projectBox(p)).child(stub())
           .child(div().h(ROW).flex().items_center().text_color(t.dim).child(this.loading ? "Issue を読み込み中…" : "表示する Issue がありません。"));
