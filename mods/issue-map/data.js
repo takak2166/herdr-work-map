@@ -37,6 +37,8 @@ export const prNumber = (url) => PR_URL.exec(url)?.[1] ?? null;
 
 /** The Linear API key (see secret.js), or null when it isn't there. */
 export const linearKey = () => readSecret("linear");
+/** A second key that may change issues, for a `linear` one that may only read and comment; null: none. */
+export const linearWriteKey = () => readSecret("linear-write");
 
 const CLOSED = ["completed", "canceled", "duplicate"];
 const related = (i) => ({ id: i.id, key: i.identifier, closed: CLOSED.includes(i.state?.type) });
@@ -170,6 +172,19 @@ export async function postComment(key, issueId, body, parent) {
   const input = { issueId, body, ...(parent ? { parentId: parent } : {}) };
   const d = await linearQuery(key, COMMENT_CREATE, { input });
   if (!d.commentCreate?.success) throw new Error("Linear: コメントを書けませんでした");
+}
+
+const ASSIGN_STATE = `query($id: String!) { viewer { id name displayName } issue(id: $id) { assignee { name displayName isMe } } }`;
+const ASSIGN = `mutation($id: String!, $assigneeId: String!) { issueUpdate(id: $id, input: { assigneeId: $assigneeId }) { success } }`;
+
+/** Makes the person whose keys these are an issue's assignee, and resolves with their name: `key` reads,
+ *  `writeKey` changes it (they may be the same). Throws when someone else has it by now (the map may be
+ *  minutes old): theirs is never taken over. */
+export async function assignToMe(key, writeKey, id) {
+  const { viewer, issue } = await linearQuery(key, ASSIGN_STATE, { id });
+  if (issue.assignee && !issue.assignee.isMe) throw new Error(`すでに ${who(issue.assignee)} さんが担当です`);
+  if (!issue.assignee && !(await linearQuery(writeKey, ASSIGN, { id, assigneeId: viewer.id })).issueUpdate?.success) throw new Error("Linear: 担当者を変更できませんでした");
+  return who(viewer);
 }
 
 /** One project as its drawer shows it: its summary and text, who leads it and when, its milestones

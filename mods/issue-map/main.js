@@ -432,6 +432,8 @@ export default class IssueMap extends View {
     this.picker = { open: false, results: [], loading: false, error: null, seq: 0 };
     this.projectQuery = InputState.new({ placeholder: "Project の名前で探す" });
     this.projectQuery.on("change", (_e, cx) => this.findProjects(cx, 300));
+    // The issues being made the person's (a press on 未アサイン), by ID.
+    this.assigning = new Set();
     this.judging = false;
     this.judgeTried = 0;
     this.judgeError = null;
@@ -647,6 +649,29 @@ export default class IssueMap extends View {
         .children(this.picker.results.map(row)));
   }
 
+  // An unassigned issue becomes the person's, in Linear.
+  assign(n, cx) {
+    if (this.assigning.has(n.id)) return;
+    this.assigning.add(n.id);
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const assignee = await sourceApi().assign(n.id);
+        // The issues may have been read again meanwhile.
+        this.issues = this.issues.map((x) => (x.id === n.id ? { ...x, mine: true, assignee } : x));
+        this.index();
+        save("issues", this.issues);
+        // A read under way may have asked before this: once more after it.
+        if (this.loading) this.refresh(cx);
+        notify({ title: `${n.key} をあなたの担当にしました`, body: n.title, level: "info" });
+      } catch (e) {
+        notify({ title: `${n.key} の担当者を変更できませんでした`, body: String(e?.message ?? e).slice(0, 200), level: "error" });
+      }
+      this.assigning.delete(n.id);
+      cx.notify();
+    });
+  }
+
   // ---- the map: which issues wait for the person's decision ---------------
 
   judgeIfDue(cx) {
@@ -768,7 +793,8 @@ export default class IssueMap extends View {
   }
 
   refresh(cx) {
-    if (this.loading) return;
+    // Asked while a read is under way: read again once it ends.
+    if (this.loading) { this.refreshAgain = true; return; }
     this.loading = true;
     cx.notify();
     cx.spawn(async (cx) => {
@@ -793,6 +819,7 @@ export default class IssueMap extends View {
         this.error = String(e?.message ?? e);
       }
       this.loading = false;
+      if (this.refreshAgain) { this.refreshAgain = false; this.refresh(cx); }
       cx.notify();
     });
   }
@@ -1090,8 +1117,15 @@ export default class IssueMap extends View {
           `待ち: 先に終わる必要がある issue（まだ終わっていない）\n${waits.map((b) => b.key).join(", ")}\n押すとその issue を開く`, () => goTo(n, waits[0]))))
         .when(holds.length > 0, (el) => el.child(chip("holds", `後続 ${holds.length}`, t.ansi4,
           `この issue が終わるのを待っている issue（後続）\n${holds.map((b) => b.key).join(", ")}\n押すとその issue を開く`, () => goTo(n, holds[0]))))
-        // Someone else's issue (in a project you lead or added): whose, small.
-        .when(n.mine === false, (el) => el.child(div().flex_none().max_w(96).truncate().text_size(11).text_color(t.dim).child(n.assignee ?? "未割り当て")))
+        // Not yours (in a project you lead or added): whose, small, or that nobody has it, as an empty chip:
+        // a press makes it yours, where the source can.
+        .when(n.mine === false && Boolean(n.assignee), (el) => el.child(div().flex_none().max_w(96).truncate().text_size(11).text_color(t.dim).child(n.assignee)))
+        .when(n.mine === false && !n.assignee, (el) => el.child(h_flex().id(`nobody-${n.id}`).h(20).px(6).flex_none().items_center().rounded(4)
+          .border(1).border_dashed().border_color(t.muted).text_size(11).text_color(t.foreground)
+          .when(Boolean(sourceApi().assign), (e) => e.cursor_pointer().hover((s) => s.bg(t.selected))
+            .on_click((_e, cx) => { cx.stop_propagation(); this.assign(n, cx); }))
+          .tooltip(sourceApi().assign ? "担当者がまだいません\n押すと自分の担当にする（Linear に書き込みます）" : "担当者がまだいません")
+          .child(this.assigning.has(n.id) ? "アサイン中…" : "未アサイン")))
         // The issue's own due date: plain while it is ahead, warning from two days before, red once past.
         .when(Boolean(n.due) && !done(n), (el) => {
           const days = Math.round((new Date(`${n.due}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);

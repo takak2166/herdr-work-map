@@ -19,7 +19,7 @@ For Notion, the Task database needs a relation to the Project database and a **u
 
 Keys are kept in the macOS keychain as `herdr-linear` and `herdr-notion` (elsewhere in `~/.config/herdr-app/data/issue-map/secrets/`, readable only by you).
 
-Writing comments from the drawer works with Linear only; the other sources open the issue in the browser for that.
+Writing comments from the drawer, and making an unassigned issue yours by pressing its **未アサイン** chip, work with Linear only; the other sources open the issue in the browser for that. If your Linear key may read and comment but not change issues, save a second one that may as `herdr-linear-write`, in the same place.
 
 ## Install
 

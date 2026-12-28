@@ -19,7 +19,7 @@ Notion の Task の DB には、Project の DB への relation の列と、**uni
 
 キーは macOS のキーチェーンに `herdr-linear`・`herdr-notion` として置きます（macOS 以外では `~/.config/herdr-app/data/issue-map/secrets/` に、自分だけが読める形で置きます）。
 
-引き出しからのコメント投稿は Linear だけです。ほかのソースでは、ブラウザで Issue を開いて書きます。
+引き出しからのコメント投稿と、担当者のいない Issue の「未アサイン」を押して自分の担当にする操作は、Linear だけです。ほかのソースでは、ブラウザで Issue を開いて行います。Linear のキーに Issue を変更する権限がない場合は、変更できるキーを `herdr-linear-write` という名前で、同じ場所に保存してください。
 
 ## 入れ方
 

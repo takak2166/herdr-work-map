@@ -7,7 +7,7 @@
 // alike; what a source doesn't have (milestones, project updates, comments to write) stays empty.
 
 import { exec, shared } from "herdr";
-import { linearKey, fetchIssues as linearIssues, searchProjects as linearProjects, fetchIssueDetail as linearIssue,
+import { linearKey, linearWriteKey, assignToMe, fetchIssues as linearIssues, searchProjects as linearProjects, fetchIssueDetail as linearIssue,
   fetchProjectDetail as linearProject, postComment as linearComment, linearTarget } from "./data.js";
 import { readSecret } from "./secret.js";
 
@@ -29,7 +29,8 @@ const since = () => new Date(Date.now() - DONE_DAYS * 86400000).toISOString();
 const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
 
 /** The source's reader: `issues(extra)`, `projects(text)`, `issue(id)`, `project(id, slug)`, `target(url)`,
- *  and `comment(issueId, body, parent)` where comments can be written from the map (Linear only). */
+ *  and `comment(issueId, body, parent)` and `assign(issueId)` (to the person; their name) where the map
+ *  can write them (Linear only). */
 export function sourceApi(s = sourceNow()) {
   if (s?.kind === "github") return github(s);
   if (s?.kind === "notion") return notion(s);
@@ -50,6 +51,10 @@ const linear = {
   issue: async (id) => linearIssue(await linearKeyOrThrow(), id),
   project: async (id, slug) => linearProject(await linearKeyOrThrow(), id, slug),
   comment: async (id, body, parent) => linearComment(await linearKeyOrThrow(), id, body, parent),
+  assign: async (id) => {
+    const key = await linearKeyOrThrow();
+    return assignToMe(key, (await linearWriteKey()) ?? key, id);
+  },
   target: linearTarget,
 };
 

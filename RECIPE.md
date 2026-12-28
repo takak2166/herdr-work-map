@@ -5,14 +5,14 @@ A map of a team's work: projects on the left, their issues beside them, and the 
 ## What you see
 
 - **Bar** (46 px, `chrome`, border below): sheet pills (チーム, 個人目標), space pills (すべての space, then each space colored by its agents' status), and on the right ターミナル (toggles the drawer), + (the shipped `new-menu`), ターミナルのみ / マップに戻る, a search field (230 px) and the filters すべて, エージェントあり, 入力待ち N, done.
-- **Map** (`canvas`): a heading row (PROJECT, ISSUE, AGENT, then データの元: <source>, ＋ Project, <time> 更新 ・ 再読み込み). Each project is a card 176 px wide (drag the line after PROJECT or ISSUE to resize; 136–360 and 260–720 px) with its progress bar (Linear's own progress in %, else done / all) and up, down, move-to-other-sheet and remove buttons. Its issues are rows 36 px high: a state chip in the state's color, the key, the title, blockers (lock + key, `ansi3`), 後続 N, the due date (a warning icon when past), and pull request chips (#n with draft / approved / changes / review 待ち / merged / closed). Milestone headings (name ・ date まで) group the issues. Agent cards sit to the right of their issue, connected by lines in the project's color. Agents tied to no issue are listed at the end.
+- **Map** (`canvas`): a heading row (PROJECT, ISSUE, AGENT, then データの元: <source>, ＋ Project, <time> 更新 ・ 再読み込み). Each project is a card 176 px wide (drag the line after PROJECT or ISSUE to resize; 136–360 and 260–720 px) with its progress bar (Linear's own progress in %, else done / all) and up, down, move-to-other-sheet and remove buttons. Its issues are rows 36 px high: a state chip in the state's color, the key, the title, blockers (lock + key, `ansi3`), 後続 N, the due date (a warning icon when past), whose it is when not yours (a dashed 未アサイン chip when nobody's), and pull request chips (#n with draft / approved / changes / review 待ち / merged / closed). Milestone headings (name ・ date まで) group the issues. Agent cards sit to the right of their issue, connected by lines in the project's color. Agents tied to no issue are listed at the end.
 - **Guide** (in place of the map until a source is chosen, and from データの元): a 560 px card on `canvas` with the three sources, then what each needs (a masked key field, the GitHub owners, the Notion databases and people).
 - **Drawer** (right, resizable): a bar with the tabs (or the issue's key and title, 更新, and an open-in-browser button) over the active tab's terminal, an issue (state chip, labels, assignee, project, created, updated, Markdown text, comments), a project (status, progress, lead, dates, text, milestones, updates where the source has them), or a headless session's transcript as a chat.
 
 ## How it behaves
 
 - Agent status shows as a dot and a word: 動作中 (working), 入力待ち (blocked), 終了 (done), 待機 (idle). A blocked agent's choices can be answered on its card.
-- Pressing an issue row opens it in the drawer; its key opens it in the source's web page. Pressing an agent card shows its terminal in the drawer and gives it the keyboard. A pull request chip opens the pull request in the browser.
+- Pressing an issue row opens it in the drawer; its key opens it in the source's web page. Pressing an agent card shows its terminal in the drawer and gives it the keyboard. A pull request chip opens the pull request in the browser. Pressing 未アサイン makes the issue yours (Linear only); an issue someone took meanwhile stays theirs, and a notice says whose it is.
 - ＋ Project opens a search over the source's projects; adding one shows every issue of it. With Linear, the projects you lead are there without adding them, until you take one off with its card's remove button. The map reads the source again every few minutes and on 再読み込み (Cmd+R).
 - Changing the source drops the last source's issues at once; each source keeps its own added projects.
 - Keys: Cmd+Shift+F search, Cmd+Shift+A/E/I filters, Cmd+Shift+Enter full-size terminal, Cmd+R read again.
@@ -31,7 +31,7 @@ A map of a team's work: projects on the left, their issues beside them, and the 
 - Finding `repo#12` in long text with one regular expression (`[\w.-]*#\d+`) takes time growing with the square of a long word; QuickJS then interrupts the render. Find each `#\d+` and read the repo back by hand.
 - GitHub Projects need the `read:project` scope; `gh auth refresh -s read:project` adds it.
 - Notion allows about three calls a second; the reader waits and tries again on 429. Notion's integration user is a bot, so the guide asks who you are.
-- Comments are written from the drawer for Linear only.
+- Comments and the assignee are written for Linear only. A personal key can be limited to reading and commenting; the map changes the assignee with the key `linear-write` when there is one.
 - Views other layouts add (gantt, review, bots) are left out where the layout has no node for them.
 
 ## Done when
