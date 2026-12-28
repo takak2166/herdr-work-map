@@ -623,15 +623,17 @@ export default class IssueMap extends View {
   pickerPanel(t) {
     const added = new Set(extraNow().map((p) => p.id));
     const mine = new Set(this.issues.filter((n) => n.mine !== false && n.project).map((n) => n.project.id));
+    // Whether every issue of it is on the map already: added, or yours to lead (and not taken off the map).
+    const whole = (p) => added.has(p.id) || (p.led && !this.hiddenProjects.includes(p.id));
     const row = (p) => h_flex().id(`pick-${p.id}`).h(32).px(8).gap(8).flex_none().items_center().rounded(R.sm)
-      .when(!added.has(p.id), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.addProject(p); cx.notify(); }))
+      .when(!whole(p), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.addProject(p); cx.notify(); }))
       .child(div().size(8).flex_none().rounded(R.full).bg(p.color ?? t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(p.name))
       .when(Boolean(p.identifier), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(p.identifier)))
       .when(Boolean(p.status), (el) => el.child(div().flex_none().text_size(11).text_color(t.muted).child(p.status.name)))
       .when(Boolean(p.lead), (el) => el.child(div().flex_none().max_w(100).truncate().text_size(11).text_color(t.dim).child(p.lead)))
-      .child(div().flex_none().text_size(11).text_color(added.has(p.id) ? t.dim : t.accent)
-        .child(added.has(p.id) ? "追加済み" : mine.has(p.id) ? "全 Issue を出す" : "追加"));
+      .child(div().flex_none().text_size(11).text_color(whole(p) ? t.dim : t.accent)
+        .child(added.has(p.id) ? "追加済み" : whole(p) ? "自分が Lead（表示中）" : mine.has(p.id) ? "全 Issue を出す" : "追加"));
     return v_flex().mx(16).mt(12).p(12).gap(8).flex_none().rounded(R.md).border(1).border_color(t.border).bg(t.surface)
       .child(h_flex().gap(8).items_center()
         .child(h_flex().id("project-search").flex_1().h(28).px(8).items_center().rounded(R.sm).border(1).border_color(t.input).bg(t.background)
@@ -972,6 +974,8 @@ export default class IssueMap extends View {
     for (const x of extraNow()) {
       if (!projects.has(x.id)) projects.set(x.id, { ...x, tops: [], done: 0, total: 0 });
       projects.get(x.id).extra = true;
+      // Added again (in the drawer): no longer taken off the map.
+      if (this.hiddenProjects.includes(x.id)) { this.hiddenProjects = this.hiddenProjects.filter((id) => id !== x.id); save("hidden", this.hiddenProjects); }
     }
     const ids = [...projects.keys()].sort((a, b) => {
       const ia = this.order.indexOf(a), ib = this.order.indexOf(b);
@@ -993,6 +997,9 @@ export default class IssueMap extends View {
     // Each project's color by its name, for the bots view: a project's bot without a photo wears it.
     const named = JSON.stringify(Object.fromEntries(ids.filter((id) => id !== NO_PROJECT && hueOf(id)).map((id) => [projects.get(id).name, hueOf(id)])));
     if (named !== this.sharedHues) { this.sharedHues = named; setShared("issue-map.projectHues", JSON.parse(named)); }
+    // The projects taken off the map, for the project's drawer.
+    const hidden = JSON.stringify(this.hiddenProjects);
+    if (hidden !== this.sharedHidden) { this.sharedHidden = hidden; setShared("issue-map.hiddenProjects", JSON.parse(hidden)); }
     const visible = ids.filter((id) => !this.hiddenProjects.includes(id) && sheetOf(id) === sheet);
 
     setAgentOrder(list.map((a) => a.address));
@@ -1083,7 +1090,7 @@ export default class IssueMap extends View {
           `待ち: 先に終わる必要がある issue（まだ終わっていない）\n${waits.map((b) => b.key).join(", ")}\n押すとその issue を開く`, () => goTo(n, waits[0]))))
         .when(holds.length > 0, (el) => el.child(chip("holds", `後続 ${holds.length}`, t.ansi4,
           `この issue が終わるのを待っている issue（後続）\n${holds.map((b) => b.key).join(", ")}\n押すとその issue を開く`, () => goTo(n, holds[0]))))
-        // Someone else's issue (in a project you added): whose, small.
+        // Someone else's issue (in a project you lead or added): whose, small.
         .when(n.mine === false, (el) => el.child(div().flex_none().max_w(96).truncate().text_size(11).text_color(t.dim).child(n.assignee ?? "未割り当て")))
         // The issue's own due date: plain while it is ahead, warning from two days before, red once past.
         .when(Boolean(n.due) && !done(n), (el) => {
@@ -1572,6 +1579,7 @@ export default class IssueMap extends View {
         .child(extraNow().some((x) => x.id === d.id)
           ? div().id("extra-remove").h(22).px(8).flex_none().flex().items_center().rounded(R.sm).text_size(11).text_color(t.muted).cursor_pointer()
             .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("追加をやめる（あなたの Issue は残ります）").on_click(() => removeExtra(d.id)).child("マップから外す")
+          : d.led && !(shared("issue-map.hiddenProjects") ?? []).includes(d.id) ? div().flex_none().text_size(11).text_color(t.dim).child("自分が Lead（表示中）")
           : div().id("extra-add").h(22).px(8).flex_none().flex().items_center().rounded(R.sm).bg(t.accent).text_size(11).text_color("#ffffff").cursor_pointer()
             .hover((s) => s.opacity(0.85)).tooltip("マップに入れて、この Project の Issue を全部出す").on_click(() => addExtra({ id: d.id, name: d.name, identifier: d.identifier })).child("マップに入れる")))
       .child(v_flex().gap(2).children([

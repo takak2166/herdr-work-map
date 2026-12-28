@@ -1,5 +1,5 @@
 // Where the map's facts come from: Linear (issues assigned to you, and every issue of the projects
-// you added), GitHub (the
+// you lead or added), GitHub (the
 // pull requests those issues link to) and the agents' own screens (artifact links).
 
 import { exec, hc, appHome, readTextFile } from "herdr";
@@ -52,7 +52,7 @@ const slim = (n) => ({
   order: n.sortOrder ?? 0,
   state: n.state,
   project: n.project ?? null,
-  // Whose it is: yours, or someone's in a project you added (null: nobody's yet).
+  // Whose it is: yours, or someone's in a project you lead or added (null: nobody's yet).
   mine: n.assignee?.isMe === true,
   assignee: n.assignee ? n.assignee.displayName || n.assignee.name : null,
   due: n.dueDate ?? null,
@@ -64,12 +64,13 @@ const slim = (n) => ({
   prs: (n.attachments?.nodes ?? []).map((a) => a.url).filter((u) => PR_URL.test(u)),
 });
 
-/** Your issues, and every issue of the projects whose ids are in `projects`: not canceled or duplicate,
+/** Your issues, and every issue of the projects you lead or whose ids are in `projects`: not canceled or duplicate,
  *  completed ones for DONE_DAYS. Sub-issues come as plain issues. */
 export async function fetchIssues(key, projects = []) {
   const since = new Date(Date.now() - DONE_DAYS * 86400000).toISOString();
   const base = { state: { type: { nin: ["canceled", "duplicate"] } }, or: [{ completedAt: { null: true } }, { completedAt: { gt: since } }] };
-  const filters = [{ ...base, assignee: { isMe: { eq: true } } }, ...(projects.length ? [{ ...base, project: { id: { in: projects } } }] : [])];
+  const led = { lead: { isMe: { eq: true } }, status: { type: { nin: ["completed", "canceled"] } } };
+  const filters = [{ ...base, assignee: { isMe: { eq: true } } }, { ...base, project: led }, ...(projects.length ? [{ ...base, project: { id: { in: projects } } }] : [])];
   const found = new Map();
   for (const filter of filters) {
     let after = null;
@@ -85,16 +86,16 @@ export async function fetchIssues(key, projects = []) {
 
 const PROJECT_SEARCH = `query($filter: ProjectFilter) {
   projects(first: 20, orderBy: updatedAt, filter: $filter) {
-    nodes { id name identifier color status { name color type } lead { name displayName } }
+    nodes { id name identifier color status { name color type } lead { name displayName isMe } }
   }
 }`;
 
 /** Projects to add to the map, by a part of their name (the recently updated ones when it is empty);
- *  finished and canceled ones are left out. */
+ *  finished and canceled ones are left out. `led`: you lead it, so its issues are on the map already. */
 export async function searchProjects(key, text) {
   const filter = { status: { type: { nin: ["completed", "canceled"] } }, ...(text ? { name: { containsIgnoreCase: text } } : {}) };
   const { projects } = await linearQuery(key, PROJECT_SEARCH, { filter });
-  return projects.nodes.map((p) => ({ id: p.id, name: p.name, identifier: p.identifier ?? null, color: p.color, status: p.status ?? null, lead: who(p.lead) }));
+  return projects.nodes.map((p) => ({ id: p.id, name: p.name, identifier: p.identifier ?? null, color: p.color, status: p.status ?? null, lead: who(p.lead), led: p.lead?.isMe === true }));
 }
 
 const DETAIL = `query($id: String!) {
@@ -113,7 +114,7 @@ const PROJECT_DETAIL = `query($id: String!) {
   project(id: $id) {
     id name identifier url description content startDate targetDate progress updatedAt
     status { name color }
-    lead { name displayName }
+    lead { name displayName isMe }
     projectMilestones { nodes { id name targetDate } }
     projectUpdates(first: 5) { nodes { id body createdAt health url user { name displayName } } }
   }
@@ -180,7 +181,7 @@ export async function fetchProjectDetail(key, id, slug) {
   if (!p) throw new Error("Linear: この Project が見つかりません");
   return {
     id: p.id, name: p.name, identifier: p.identifier ?? null, url: p.url, summary: p.description ?? "", content: p.content ?? "",
-    status: p.status ?? null, lead: who(p.lead), start: p.startDate ?? null, target: p.targetDate ?? null,
+    status: p.status ?? null, lead: who(p.lead), led: p.lead?.isMe === true, start: p.startDate ?? null, target: p.targetDate ?? null,
     progress: p.progress ?? 0, updatedAt: p.updatedAt,
     milestones: (p.projectMilestones?.nodes ?? []).map((m) => ({ id: m.id, name: m.name, target: m.targetDate ?? null }))
       .sort((a, b) => (a.target ?? "9999").localeCompare(b.target ?? "9999")),

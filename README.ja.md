@@ -11,7 +11,7 @@
 
 | ソース | マップに出るもの | 要るもの |
 |---|---|---|
-| Linear | 自分の Issue と、足した Project の全 Issue | 個人の API キー（案内画面で入力） |
+| Linear | 自分の Issue と、自分が Lead の Project・足した Project の全 Issue | 個人の API キー（案内画面で入力） |
 | GitHub | Organization かユーザーの下の自分の Issue と、足した GitHub Projects の全 Issue | `read:project` 付きでログインした `gh`（`gh auth refresh -s read:project`） |
 | Notion | 自分の担当のタスクと、足した Project の全タスク | 内部インテグレーションのトークン（Project の DB と Task の DB に接続） |
 

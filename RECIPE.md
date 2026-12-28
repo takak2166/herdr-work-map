@@ -13,7 +13,7 @@ A map of a team's work: projects on the left, their issues beside them, and the 
 
 - Agent status shows as a dot and a word: 動作中 (working), 入力待ち (blocked), 終了 (done), 待機 (idle). A blocked agent's choices can be answered on its card.
 - Pressing an issue row opens it in the drawer; its key opens it in the source's web page. Pressing an agent card shows its terminal in the drawer and gives it the keyboard. A pull request chip opens the pull request in the browser.
-- ＋ Project opens a search over the source's projects; adding one shows every issue of it. The map reads the source again every few minutes and on 再読み込み (Cmd+R).
+- ＋ Project opens a search over the source's projects; adding one shows every issue of it. With Linear, the projects you lead are there without adding them, until you take one off with its card's remove button. The map reads the source again every few minutes and on 再読み込み (Cmd+R).
 - Changing the source drops the last source's issues at once; each source keeps its own added projects.
 - Keys: Cmd+Shift+F search, Cmd+Shift+A/E/I filters, Cmd+Shift+Enter full-size terminal, Cmd+R read again.
 
@@ -23,7 +23,7 @@ A map of a team's work: projects on the left, their issues beside them, and the 
 - `mods/issue-map/`: `main.js` (every role), `source.js` (the three sources, each giving issues as `{ id, key, previous, title, url, state: { name, type, color }, project, mine, assignee, due, milestone, blockedBy, blocking, prs }`), `setup.js` (the guide), `secret.js` (keychain or 0600 file), `data.js` (Linear's GraphQL, pull request states in one `gh api graphql` request, sessions), `chat.js` (transcripts), shell scripts for headless sessions.
 - The source is shared state `issue-map.source`; added projects `issue-map.extra` (Linear) or `issue-map.extra.<source>`.
 - Herdr functions: `agents`, `spaces`, `layout`, `shared`/`setShared`, `run` (`layout.select`, `layout.show`, `agent.focus`, `tab.select`, `pane.focus`, `terminal.send_key`), `exec` (`gh`, `security`, `sh`), `hc`, `fetch` (Linear, Notion), `terminalRows`.
-- Linear: GraphQL `issues` filtered by assignee and project. GitHub: `gh api graphql`, ProjectV2 items and `search` for your issues; Status single-select for the state, a date field named like target/due for the due date, `blockedBy`/`blocking`, `closedByPullRequestsReferences`. Notion: API version 2022-06-28, database query with an `or` of the people and relation filters, status groups for the state.
+- Linear: GraphQL `issues` filtered by assignee, project lead and project. GitHub: `gh api graphql`, ProjectV2 items and `search` for your issues; Status single-select for the state, a date field named like target/due for the due date, `blockedBy`/`blocking`, `closedByPullRequestsReferences`. Notion: API version 2022-06-28, database query with an `or` of the people and relation filters, status groups for the state.
 
 ## Watch out
 

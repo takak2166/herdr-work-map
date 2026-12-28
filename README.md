@@ -11,7 +11,7 @@ A [Herdr](https://herdr.dev) layout that maps your team's projects, their issues
 
 | Source | What the map shows | What it needs |
 |---|---|---|
-| Linear | Your issues, and every issue of the projects you add | A personal API key, entered in the guide |
+| Linear | Your issues, and every issue of the projects you lead or add | A personal API key, entered in the guide |
 | GitHub | Your issues under an organization or user, and every issue of the GitHub Projects you add | `gh`, logged in with the `read:project` scope (`gh auth refresh -s read:project`) |
 | Notion | Tasks assigned to you, and every task of the projects you add | An internal integration's token, connected to a Project database and a Task database |
 

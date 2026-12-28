@@ -12,7 +12,7 @@ import { linearKey, fetchIssues as linearIssues, searchProjects as linearProject
 import { readSecret } from "./secret.js";
 
 export const SOURCES = {
-  linear: { name: "Linear", note: "自分の Issue と、足した Project の Issue を出します。API キーが要ります" },
+  linear: { name: "Linear", note: "自分の Issue と、自分が Lead の Project・足した Project の Issue を出します。API キーが要ります" },
   github: { name: "GitHub", note: "GitHub Projects の Issue を出します。gh のログインを使います" },
   notion: { name: "Notion", note: "Project の DB と、それにつながる Task の DB を出します。インテグレーションのトークンが要ります" },
 };
