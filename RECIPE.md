@@ -16,6 +16,7 @@ A map of a team's work: projects on the left, their issues beside them, and the 
 - ＋ Project opens a search over the source's projects; adding one shows every issue of it. With Linear, the projects you lead are there without adding them, until you take one off with its card's remove button. The map reads the source again every few minutes and on 再読み込み (Cmd+R).
 - Changing the source drops the last source's issues at once; each source keeps its own added projects.
 - A comment's draft stays with its issue while others are read, and one that could not be sent stays to be sent again.
+- Searching, a filter or ターミナル used while only the terminals show goes back to the map.
 - Keys: Cmd+Shift+F search, Cmd+Shift+A/E/I filters, Cmd+Shift+Enter full-size terminal, Cmd+R read again.
 
 ## Built from

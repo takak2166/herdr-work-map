@@ -208,6 +208,9 @@ const showView = (child) => {
   if (page) run("layout.select", { stack: "work", child: page });
   run("layout.select", { stack: "views", child: page ? "map-view" : child });
 };
+// The bar's search field, its filters and their keys narrow the map only. Used on another screen they go to it:
+// there nothing would seem to happen, and the map would be found narrowed later.
+const narrowMap = (key, value) => { setShared(key, value); if (viewNow() !== "map-view") showView("map-view"); };
 // The page of the work stack last on screen (map, gantt or progress): where the drawer is.
 const showWork = () => showView(PAGES[viewNow()] ? viewNow() : "map-view");
 
@@ -319,7 +322,8 @@ export default class IssueMap extends View {
 
   initBar(cx) {
     this.input = InputState.new({ placeholder: "タイトル・issue 番号・PR 番号" });
-    this.input.on("change", () => setShared("issue-map.query", this.input.value()));
+    this.input.set_value(queryNow());
+    this.input.on("change", () => narrowMap("issue-map.query", this.input.value()));
     if (hasNode("bots-view")) this.watchBots(cx);
     // me.json's `customize`: the session this window is customized in (none: no button).
     cx.spawn(async (cx) => { this.me = await personalSettings(); cx.notify(); });
@@ -339,7 +343,7 @@ export default class IssueMap extends View {
         else if (c.startsWith("sheet-")) { setShared("issue-map.sheet", c.slice(6)); showView("map-view"); }
         else if (c.startsWith("filter-")) {
           const id = c.slice(7);
-          setShared("issue-map.filter", filterNow() === id ? "all" : id);
+          narrowMap("issue-map.filter", viewNow() === "map-view" && filterNow() === id ? "all" : id);
         }
         cx.notify();
       }
@@ -371,10 +375,11 @@ export default class IssueMap extends View {
     const bots = shared("issue-map.bots") ?? { pending: 0, unread: 0 };
     const botsAlert = bots.pending > 0;
     const botsWait = bots.pending || bots.unread;
-    // The bots view has a terminal pane of its own on its right ("bots-term"); the other views the drawer's.
+    // The bots view has a terminal pane of its own on its right ("bots-term"); the other views the drawer's, which
+    // is on screen only beside the map's pages.
     const inBots = view === "bots-view";
     const botsTerm = find(layout(), "bots-term");
-    const terminalOpen = inBots ? Boolean(botsTerm) && !botsTerm.hidden : drawerShows() === "drawer-agent";
+    const terminalOpen = inBots ? Boolean(botsTerm) && !botsTerm.hidden : Boolean(PAGES[view]) && drawerShows() === "drawer-agent";
     const custom = this.me?.customize;
     const openCustomize = this.openCustomize = () => {
       if (!custom) return;
@@ -385,7 +390,7 @@ export default class IssueMap extends View {
       else run("tab.new", { name: custom.tab, folder: home(), argv: ["claude", "-r", custom.session] });
     };
     const toggleTerminal = () => (inBots ? run(terminalOpen ? "layout.hide" : "layout.show", { id: "bots-term" })
-      : terminalOpen ? run("layout.hide", { id: "drawer" }) : showTerminal());
+      : terminalOpen ? run("layout.hide", { id: "drawer" }) : (showWork(), showTerminal()));
     return h_flex().size_full().min_w(0).pr(12).pl(w?.platform === "macos" && !w.fullscreen ? 84 : 12).gap(4).items_center()
       .bg(t.chrome).border_b(1).border_color(t.border)
       .child(h_flex().id("bar-spaces").flex_1().min_w(0).h_full().gap(4).items_center().overflow_x_scrollbar()
@@ -411,7 +416,7 @@ export default class IssueMap extends View {
       .child(h_flex().id("search").w(230).h(26).px(8).flex_none().items_center().rounded(8).border(1).border_color(t.input).bg(t.background)
         .on_mouse_down("left", stop)
         .child(Input.new(this.input).flex_1().h_full().text_size(12).text_color(t.foreground)))
-      .children(FILTERS.map((f) => pill(`f-${f.id}`, f.id === "blocked" && waiting ? `${f.label} ${waiting}` : f.label, filter === f.id, () => setShared("issue-map.filter", f.id), f.id === "blocked" ? t.blocked : null)))
+      .children(FILTERS.map((f) => pill(`f-${f.id}`, f.id === "blocked" && waiting ? `${f.label} ${waiting}` : f.label, filter === f.id, () => narrowMap("issue-map.filter", f.id), f.id === "blocked" ? t.blocked : null)))
       .when(!FILTERS.some((f) => f.id === filter), (el) => el.child(pill("f-extra", STATUS_WORD[filter] ?? filter, true, () => setShared("issue-map.filter", "all"), t[filter])));
   }
 
